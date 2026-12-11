@@ -1,6 +1,11 @@
 import { navigation, players } from '@frametica/contracts';
 import { definePlugin } from '@frametica/core';
 import { observePlayer } from '../shared/video';
+import { youtubePageWindow } from '../shared/youtube-page';
+
+interface YouTubePlayerElement extends HTMLElement {
+  setPlaybackRate?(rate: number): void;
+}
 
 export const youtubePlayer = definePlugin({
   id: 'youtube-player',
@@ -17,6 +22,14 @@ export const youtubePlayer = definePlugin({
         mediaId,
         root,
         video,
+        setSiteRate(rate) {
+          try {
+            const nativePlayer = youtubePageWindow().document.getElementById(root.id) as YouTubePlayerElement | null;
+            nativePlayer?.setPlaybackRate?.(rate);
+          } catch {
+            // The HTML video still supports rates that the current YouTube player rejects.
+          }
+        },
         linkAt(time) {
           const url = new URL('/watch', location.origin);
           url.searchParams.set('v', mediaId);

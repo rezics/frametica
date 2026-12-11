@@ -2,6 +2,7 @@ import { players, preferences, speedCommand, speedPresets } from '@frametica/con
 import { definePlugin } from '@frametica/core';
 import { element, observeDocument, onNextFrame } from '../shared/dom';
 import { youtubeControls } from '../youtube-toolbar-slots';
+import { createNativeSpeedDisplay } from './native-display';
 import { createSpeedList, speedModeButton } from './speed-list';
 
 const nativeFooterHeight = 64;
@@ -54,6 +55,7 @@ export const youtubeSpeedControl = definePlugin({
     const slots = ctx.get(youtubeControls);
     const apply = ctx.get(speedCommand);
     const presets = ctx.get(speedPresets);
+    const nativeDisplay = createNativeSpeedDisplay();
     const footer = element('div');
     footer.className = 'frametica-speed-switch';
     const more = speedModeButton('Advanced Mode', 'forward');
@@ -63,6 +65,7 @@ export const youtubeSpeedControl = definePlugin({
       | { native: HTMLElement; shell: HTMLElement; popup: HTMLElement; width: number; height: number }
       | undefined;
     let preferred = mode;
+    let returningFrom: HTMLElement | undefined;
     const list = createSpeedList(
       presets,
       (rate) => {
@@ -90,6 +93,8 @@ export const youtubeSpeedControl = definePlugin({
       list.panel.hidden = mode !== 'advanced';
       active.shell.dataset.frameticaSpeedMode = active.popup.dataset.frameticaSpeedMode = next;
       sizeShell();
+      const player = service.current();
+      if (player && next === 'native') nativeDisplay.syncPane(active.native, player.rate);
     }
 
     function sizeShell() {
@@ -114,6 +119,7 @@ export const youtubeSpeedControl = definePlugin({
     function restore() {
       if (!active) return;
       list.dismissEditor();
+      nativeDisplay.releaseRange();
       footer.remove();
       list.panel.remove();
       active.native.removeAttribute('data-frametica-native-speed');
@@ -131,6 +137,9 @@ export const youtubeSpeedControl = definePlugin({
       const native = player && slots.speedPane(player);
       const shell = native?.parentElement;
       const popup = player && slots.settings(player);
+      if (player && popup) nativeDisplay.syncSummary(popup, player.rate);
+      if (!native) returningFrom = undefined;
+      if (native && native === returningFrom) return;
       if (!player || !native || !shell || !popup) {
         restore();
         return;
@@ -147,6 +156,7 @@ export const youtubeSpeedControl = definePlugin({
         };
         native.dataset.frameticaNativeSpeed = '';
         native.after(footer, list.panel);
+        nativeDisplay.learn(shell);
         preferred = defaultMode;
         setMode(defaultMode, false);
       } else if (preferred !== defaultMode) {
@@ -156,7 +166,26 @@ export const youtubeSpeedControl = definePlugin({
         sizeShell();
       }
       if (mode === 'advanced') list.refresh(player.rate);
+      else nativeDisplay.syncPane(native, player.rate);
     }
+
+    document.addEventListener(
+      'click',
+      (event) => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        const back = target.closest('.ytp-panel-back-button');
+        if (back && active?.shell.contains(back)) {
+          // Release both boxes before YouTube measures the settings page with its own layout.
+          returningFrom = active.native;
+          restore();
+          return;
+        }
+        const entry = target.closest('.ytp-menuitem');
+        if (returningFrom && entry && nativeDisplay.isEntry(entry)) returningFrom = undefined;
+      },
+      { signal: ctx.signal, capture: true },
+    );
 
     more.addEventListener('click', (event) => {
       event.stopPropagation();
@@ -172,6 +201,7 @@ export const youtubeSpeedControl = definePlugin({
     ctx.onDispose(presets.watch(schedule));
     ctx.onDispose(() => {
       restore();
+      nativeDisplay.releaseRow();
       style.remove();
     });
     schedule();

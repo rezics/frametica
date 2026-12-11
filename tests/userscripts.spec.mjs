@@ -106,6 +106,7 @@ test('generic build adjusts playback, exports a PNG, and reports unreadable fram
 
   const screenshot = floating.getByRole('button', { name: 'Capture video frame' });
   await screenshot.click();
+  await page.getByRole('img', { name: 'Screenshot at 0:00.00' }).hover({ position: { x: 12, y: 12 } });
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Save screenshot', exact: true }).click(),
@@ -207,12 +208,20 @@ test('the gallery keeps newest screenshots first and supports seek, copy, remove
   await seek(0.65);
   await capture.click();
   await expect(frames).toHaveCount(2);
+  await expect(frames.first().locator('.fm-frame-overlay')).toHaveCSS('opacity', '0');
+  await frames.first().hover({ position: { x: 12, y: 12 } });
+  await expect(frames.first().locator('.fm-frame-overlay')).toHaveCSS('opacity', '1');
   await expect(frames.first().getByRole('button', { name: 'Jump to 0:00.65', exact: true })).toBeVisible();
   await expect(frames.last().getByRole('button', { name: 'Jump to 0:00.15', exact: true })).toBeVisible();
   expect((await panel.boundingBox()).y).toBe(16);
+  await frames.last().hover({ position: { x: 12, y: 12 } });
   await frames.last().getByRole('button', { name: 'Jump to 0:00.15', exact: true }).click();
   await expect.poll(() => video.evaluate((element) => element.currentTime)).toBeCloseTo(0.15, 2);
-  await frames.first().getByRole('button', { name: 'Copy screenshot', exact: true }).click();
+  await frames.first().hover({ position: { x: 12, y: 12 } });
+  const copy = frames.first().getByRole('button', { name: 'Copy screenshot', exact: true });
+  await copy.hover();
+  await expect(page.getByRole('tooltip')).toHaveText('Copy screenshot');
+  await copy.click();
   await expect.poll(() => page.evaluate(() => window.copiedScreenshotSize ?? 0)).toBeGreaterThan(0);
   await panel.getByRole('button', { name: 'Collapse screenshots' }).click();
   await page.getByRole('button', { name: 'Show screenshots' }).click();
@@ -228,10 +237,63 @@ test('the gallery keeps newest screenshots first and supports seek, copy, remove
   const nameLength = zip.readUInt16LE(26);
   expect(zip.subarray(30, 30 + nameLength).toString()).toMatch(/-2\.png$/);
   expect(zip.subarray(31 + nameLength, 34 + nameLength).toString()).toBe('PNG');
+  await frames.first().hover({ position: { x: 12, y: 12 } });
   await frames.first().getByRole('button', { name: 'Remove screenshot', exact: true }).click();
   await expect(frames).toHaveCount(1);
   await panel.getByRole('button', { name: 'Discard all', exact: true }).click();
   await expect(panel).toHaveCount(0);
+});
+
+test('exact advanced speeds stay in sync and native Back releases the width before closing', async ({ page }) => {
+  await mockHost(page, new URL(youtubeUrl).origin);
+  await mockThumbnails(page);
+  await page.goto(youtubeUrl);
+  await page.addScriptTag({ path: youtube });
+  await page.getByRole('button', { name: 'YouTube settings' }).click();
+  const popup = page.locator('#native-player-settings');
+  const summary = popup.locator('#show-speed .ytp-menuitem-content');
+  const width = (await popup.boundingBox()).width;
+  await popup.getByRole('button', { name: 'Playback speed', exact: true }).click();
+  const more = popup.getByRole('button', { name: 'Advanced Mode', exact: true });
+  await more.click();
+  const editor = popup.getByRole('group', { name: 'Advanced playback speed' });
+  await editor.getByRole('button', { name: 'Add speed' }).click();
+  const field = editor.getByRole('spinbutton', { name: 'New playback speed' });
+  await field.fill('1.63');
+  await field.press('Enter');
+  await editor.getByRole('button', { name: 'Play at 1.63×', exact: true }).click();
+  expect(await page.evaluate(() => window.nativePlayerRequestedRate)).toBe(1.63);
+  await expect(page.locator('video')).toHaveJSProperty('playbackRate', 1.63);
+  await expect(summary).toHaveText('1.63×');
+  await editor.getByRole('button', { name: 'Native Mode', exact: true }).click();
+  const slider = popup.getByRole('slider', { name: 'YouTube speed slider' });
+  await expect(slider).toHaveValue('1.63');
+  await expect(slider).toHaveAttribute('aria-valuetext', '1.63');
+  await expect(popup.locator('.ytp-speedslider-text')).toHaveText('1.63x');
+  await slider.evaluate((input) => {
+    input.value = '1.5';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await expect(summary).toHaveText('1.5×');
+  await more.click();
+  await expect(editor.getByRole('button', { name: 'Play at 1.5×', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await editor.getByRole('button', { name: 'Play at 3×', exact: true }).click();
+  await expect.poll(async () => (await popup.boundingBox()).width).toBeLessThan(width - 40);
+  await page.evaluate(() => {
+    window.keepClosingSpeedPanel = true;
+  });
+  await popup.getByRole('button', { name: 'Back to previous menu' }).click();
+  expect(await page.evaluate(() => window.nativeMenuWidthOnBack)).toBe(width);
+  await expect(popup.getByRole('button', { name: 'Quality' })).toBeVisible();
+  await expect(editor).toHaveCount(0);
+  await expect(summary).toHaveText('3×');
+  await page.evaluate(() => window.finishClosingSpeedPanel());
+  await popup.getByRole('button', { name: 'Playback speed', exact: true }).click();
+  await expect(slider).toHaveValue('3');
+  await expect(slider).toHaveAttribute('aria-valuetext', '3.00');
 });
 
 test('YouTube keeps native speeds by default and prepends capture in the right controls', async ({ page }) => {

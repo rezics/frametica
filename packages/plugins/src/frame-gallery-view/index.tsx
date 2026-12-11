@@ -3,7 +3,7 @@ import type { CapturedFrame } from '@frametica/contracts';
 import { definePlugin } from '@frametica/core';
 import { Button } from '@frametica/ui/button';
 import { createUiSurface } from '@frametica/ui/surface';
-import { Camera, Clock3, Copy, Download, Trash2, X } from 'lucide-react';
+import { Camera, Copy, Download, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { observeDocument, onNextFrame } from '../shared/dom';
 import { downloadBlob } from '../shared/download';
@@ -31,7 +31,7 @@ function Preview({ frame }: { frame: CapturedFrame }) {
   return (
     <img
       ref={image}
-      className="aspect-video w-full rounded-lg bg-muted object-contain"
+      className="aspect-video w-full rounded-lg object-contain"
       alt={`Screenshot at ${timeLabel(frame.time)}`}
     />
   );
@@ -94,17 +94,13 @@ export const frameGalleryView = definePlugin({
       return (
         <section
           aria-label="Screenshots"
-          className="flex max-h-[calc(100dvh-32px)] w-[min(356px,calc(100vw-32px))] flex-col overflow-hidden rounded-2xl border border-border bg-background text-sm shadow-surface"
+          className="flex max-h-[calc(100dvh-32px)] w-[min(300px,calc(100vw-32px))] flex-col text-sm"
         >
-          <header className="flex shrink-0 items-center gap-2 border-b border-border px-3.5 py-2.5">
-            <span className="grid size-8 place-items-center rounded-lg bg-accent text-accent-foreground">
-              <Camera size={17} aria-hidden="true" />
-            </span>
-            <h2 className="flex-1 font-semibold">Screenshots</h2>
+          <header className="mb-1 flex shrink-0 justify-end">
             <Button
               type="button"
-              size="icon"
-              variant="ghost"
+              size="icon-sm"
+              variant="overlay"
               aria-label="Collapse screenshots"
               title="Collapse screenshots"
               onClick={() => setCollapsedThrough(latest.id)}
@@ -112,28 +108,32 @@ export const frameGalleryView = definePlugin({
               <X size={17} aria-hidden="true" />
             </Button>
           </header>
-          <ol className="min-h-0 space-y-2 overflow-auto overscroll-contain bg-muted p-2.5">
+          <ol className="min-h-0 space-y-1.5 overflow-auto overscroll-contain">
             {frames.map((frame) => (
-              <li key={frame.id} className="rounded-xl border border-border bg-background p-2">
+              <li key={frame.id} className="group/frame relative overflow-hidden rounded-lg">
                 <Preview frame={frame} />
-                <div className="mt-1.5 flex items-center justify-between gap-1">
+                <div className="fm-frame-overlay pointer-events-none absolute inset-0 bg-black/30 opacity-0 transition-opacity group-focus-within/frame:opacity-100 group-hover/frame:opacity-100 motion-reduce:transition-none">
                   <Button
                     type="button"
                     size="sm"
-                    variant="ghost"
+                    variant="overlay"
+                    className="fm-frame-action absolute bottom-1.5 left-1.5 h-6 px-2 group-focus-within/frame:pointer-events-auto group-hover/frame:pointer-events-auto"
                     title={gallery.canJump(frame) ? 'Jump to this frame' : 'This video is no longer active'}
                     disabled={!gallery.canJump(frame)}
                     onClick={() => gallery.jump(frame)}
                     aria-label={`Jump to ${timeLabel(frame.time)}`}
                   >
-                    <Clock3 size={14} aria-hidden="true" />
                     <time className="tabular-nums">{timeLabel(frame.time)}</time>
                   </Button>
-                  <div className="flex items-center gap-0.5" aria-label="Screenshot actions" role="group">
+                  <div
+                    className="fm-frame-action absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 group-focus-within/frame:pointer-events-auto group-hover/frame:pointer-events-auto"
+                    aria-label="Screenshot actions"
+                    role="group"
+                  >
                     <Button
                       type="button"
-                      size="icon"
-                      variant="ghost"
+                      size="icon-sm"
+                      variant="overlay"
                       aria-label="Save screenshot"
                       title="Save screenshot"
                       onClick={() => downloadBlob(frame.blob, frame.filename)}
@@ -142,8 +142,8 @@ export const frameGalleryView = definePlugin({
                     </Button>
                     <Button
                       type="button"
-                      size="icon"
-                      variant="ghost"
+                      size="icon-sm"
+                      variant="overlay"
                       aria-label="Copy screenshot"
                       title="Copy screenshot"
                       onClick={() => {
@@ -154,8 +154,8 @@ export const frameGalleryView = definePlugin({
                     </Button>
                     <Button
                       type="button"
-                      size="icon"
-                      variant="ghost"
+                      size="icon-sm"
+                      variant="overlay"
                       aria-label="Remove screenshot"
                       title="Remove screenshot"
                       onClick={() => gallery.remove(frame.id)}
@@ -167,7 +167,7 @@ export const frameGalleryView = definePlugin({
               </li>
             ))}
           </ol>
-          <footer className="shrink-0 border-t border-border p-2.5">
+          <footer className="mt-1.5 shrink-0">
             <div className="flex gap-2">
               <Button
                 type="button"
@@ -185,7 +185,10 @@ export const frameGalleryView = definePlugin({
                 Discard all
               </Button>
             </div>
-            <p role="status" className="mt-1.5 text-xs text-muted-foreground empty:sr-only">
+            <p
+              role="status"
+              className="mt-1.5 rounded-md bg-background px-2 py-1 text-xs text-muted-foreground empty:sr-only"
+            >
               {status}
             </p>
           </footer>

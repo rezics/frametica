@@ -75,7 +75,19 @@
             <button type="button" class="ytp-panel-back-button">Back to previous menu</button>
             <h2 class="ytp-panel-title">Playback speed</h2>
           </div>
-          <div class="ytp-variable-speed-panel-content"><input aria-label="YouTube speed slider" type="range" /></div>
+          <div class="ytp-variable-speed-panel-content">
+            <span id="native-speed-heading">1.00x</span>
+            <p class="ytp-speedslider-text">1.00x</p>
+            <input
+              aria-label="YouTube speed slider"
+              aria-valuetext="1.00"
+              type="range"
+              min="0.25"
+              max="2"
+              step="0.05"
+              value="1"
+            />
+          </div>
         </div>
       </div>
     </main>
@@ -104,6 +116,8 @@
   <script>
     const gear = document.querySelector('.ytp-settings-button');
     const popup = document.getElementById('native-player-settings');
+    const player = document.getElementById('movie_player');
+    const slider = document.querySelector('input[type="range"]');
     const general = document.querySelector('#main-settings');
     const speed = document.querySelector('#speed-settings');
     gear.addEventListener('click', () => {
@@ -115,7 +129,24 @@
       speed.hidden = !on;
     }
     document.querySelector('#show-speed').addEventListener('click', () => showSpeed(true));
-    document.querySelector('.ytp-panel-back-button').addEventListener('click', () => showSpeed(false));
+    document.querySelector('.ytp-panel-back-button').addEventListener('click', () => {
+      window.nativeMenuWidthOnBack = popup.getBoundingClientRect().width;
+      if (window.keepClosingSpeedPanel) {
+        general.hidden = false;
+        window.finishClosingSpeedPanel = () => showSpeed(false);
+      } else showSpeed(false);
+    });
+    player.setPlaybackRate = (requested) => {
+      const rate = Math.min(2, Math.round(requested * 20) / 20);
+      window.nativePlayerRequestedRate = requested;
+      player.querySelector('video').playbackRate = rate;
+      slider.value = rate;
+      slider.setAttribute('aria-valuetext', rate.toFixed(2));
+      document.querySelector('#native-speed-heading').textContent = rate.toFixed(2) + 'x';
+      document.querySelector('.ytp-speedslider-text').textContent = rate.toFixed(2) + 'x';
+      document.querySelector('.ytp-menuitem-content').textContent = rate === 1 ? 'Normal' : rate + 'x';
+    };
+    slider.addEventListener('input', () => player.setPlaybackRate(slider.valueAsNumber));
     document.querySelector('.ytp-size-button').addEventListener('click', () => {
       document.querySelector('ytd-watch-flexy').toggleAttribute('theater');
     });

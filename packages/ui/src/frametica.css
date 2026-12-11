@@ -79,6 +79,15 @@
   z-index: 2147483050;
 }
 
+@media (hover: none) {
+  :host([data-frametica-frame-gallery]) .fm-frame-overlay {
+    opacity: 1;
+  }
+  :host([data-frametica-frame-gallery]) .fm-frame-action {
+    pointer-events: auto;
+  }
+}
+
 :host([data-frametica-tools]) {
   position: fixed;
   right: 0;

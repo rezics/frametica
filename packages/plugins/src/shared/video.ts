@@ -7,6 +7,7 @@ interface VideoTarget {
   root: HTMLElement;
   mediaId: string;
   linkAt?: (time: number) => URL;
+  setSiteRate?: (rate: number) => void;
 }
 
 function captureFrame(video: HTMLVideoElement): Promise<Blob> {
@@ -67,7 +68,8 @@ export function observePlayer(
       },
       linkAt: target.linkAt,
       setRate(rate) {
-        video.playbackRate = rate;
+        target.setSiteRate?.(rate);
+        if (video.playbackRate !== rate) video.playbackRate = rate;
         schedule();
         return video.playbackRate;
       },

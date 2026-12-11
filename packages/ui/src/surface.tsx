@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import css from './frametica.css';
+import { SurfaceTooltips } from './shadcn/tooltip';
 
 function themeForPage(systemDark: boolean) {
   const page = document.documentElement;
@@ -42,7 +43,7 @@ export function createUiSurface(host: HTMLElement) {
   for (const event of ['keydown', 'keyup']) shadow.addEventListener(event, (key) => key.stopPropagation());
   return {
     portal,
-    render: (view: ReactNode) => root.render(view),
+    render: (view: ReactNode) => root.render(<SurfaceTooltips portal={portal}>{view}</SurfaceTooltips>),
     dispose() {
       root.unmount();
       removeTheme();
