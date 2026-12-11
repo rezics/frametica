@@ -1,20 +1,28 @@
-import { openSettings, preferences, scriptInfo, userMenu } from '@frametica/contracts';
-import type { FeatureOption, PreferencesService, ScriptInfo } from '@frametica/contracts';
+import { openSettings, preferences, scriptInfo, shortcuts, userMenu } from '@frametica/contracts';
+import type {
+  FeatureOption,
+  PreferencesService,
+  ScriptInfo,
+  ShortcutPreferences,
+  ShortcutRegistry,
+} from '@frametica/contracts';
 import { definePlugin } from '@frametica/core';
 import { Button } from '@frametica/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@frametica/ui/dialog';
 import { Select } from '@frametica/ui/select';
 import { Switch } from '@frametica/ui/switch';
 import { createModal } from '@frametica/ui/viewer';
-import { Box, Check, ChevronDown, Info, Maximize, Play, Settings as SettingsIcon, X } from 'lucide-react';
+import { Box, Check, ChevronDown, Info, Keyboard, Maximize, Play, Settings as SettingsIcon, X } from 'lucide-react';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import type { FormEvent } from 'react';
+import { ShortcutSettings } from './shortcuts';
 
-type Section = FeatureOption['group'] | 'about';
+type Section = FeatureOption['group'] | 'shortcuts' | 'about';
 const sections = [
   { id: 'playback', label: 'Playback', Icon: Play },
   { id: 'display', label: 'Display', Icon: Maximize },
   { id: 'tools', label: 'Tools', Icon: Box },
+  { id: 'shortcuts', label: 'Shortcuts', Icon: Keyboard },
 ] as const;
 
 const inputStyle =
@@ -26,30 +34,38 @@ const speedPanels = [
 
 function Settings({
   settings,
+  shortcutRegistry,
   info,
   portal,
   close,
 }: {
   settings: PreferencesService;
+  shortcutRegistry: ShortcutRegistry;
   info: ScriptInfo;
   portal: HTMLElement;
   close: () => void;
 }) {
   const saved = useSyncExternalStore(settings.watch, settings.get);
+  const actions = useSyncExternalStore(shortcutRegistry.watch, shortcutRegistry.list);
   const [section, setSection] = useState<Section>('playback');
   const [enabled, setEnabled] = useState<Record<string, boolean>>({});
   const [panel, setPanel] = useState<'native' | 'advanced'>();
   const [step, setStep] = useState<string>();
+  const [shortcutEdits, setShortcutEdits] = useState<ShortcutPreferences>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const initialFocus = useRef<HTMLButtonElement>(null);
   const visibleSections = sections.filter(
-    ({ id }) => id === 'playback' || settings.features.some((item) => item.group === id),
+    ({ id }) => id === 'playback' || id === 'shortcuts' || settings.features.some((item) => item.group === id),
   );
   const featuresInSection = settings.features.filter((item) => item.group === section);
   const speedEnabled = enabled['playback-speed'] ?? saved.enabled['playback-speed'];
   const readOnly =
-    section === 'about' && Object.keys(enabled).length === 0 && panel === undefined && step === undefined;
+    section === 'about' &&
+    Object.keys(enabled).length === 0 &&
+    Object.keys(shortcutEdits).length === 0 &&
+    panel === undefined &&
+    step === undefined;
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -67,6 +83,7 @@ function Settings({
         ...(panel ? { speedPanel: panel } : {}),
         ...(speedStep !== undefined ? { speedStep } : {}),
         enabled: { ...current.enabled, ...enabled },
+        shortcuts: { ...current.shortcuts, ...shortcutEdits },
       }));
       close();
     } catch (reason) {
@@ -89,7 +106,9 @@ function Settings({
             <SettingsIcon size={20} aria-hidden="true" />
           </span>
           <DialogTitle className="flex-1 text-xl font-semibold tracking-tight">Frametica settings</DialogTitle>
-          <DialogDescription className="sr-only">Manage playback, display, and video tools.</DialogDescription>
+          <DialogDescription className="sr-only">
+            Manage playback, display, shortcuts, and video tools.
+          </DialogDescription>
           <Button
             type="button"
             variant="ghost"
@@ -155,6 +174,13 @@ function Settings({
                     <dd className="rounded-md bg-accent px-2 py-1 font-mono text-accent-foreground">{info.version}</dd>
                   </div>
                 </dl>
+              ) : section === 'shortcuts' ? (
+                <ShortcutSettings
+                  actions={actions}
+                  values={{ ...saved.shortcuts, ...shortcutEdits }}
+                  disabled={saving}
+                  onChange={(id, value) => setShortcutEdits((previous) => ({ ...previous, [id]: value }))}
+                />
               ) : (
                 <div className="divide-y divide-border rounded-xl border border-border px-4">
                   {featuresInSection.map((feature) => (
@@ -253,13 +279,15 @@ function Settings({
 
 export const settingsPanel = definePlugin({
   id: 'settings-panel',
-  requires: [preferences, userMenu, scriptInfo],
+  requires: [preferences, userMenu, scriptInfo, shortcuts],
   provides: [openSettings],
   activate(ctx) {
     const settings = ctx.get(preferences);
+    const shortcutRegistry = ctx.get(shortcuts);
     const info = ctx.get(scriptInfo);
     const view = createModal('settings');
-    const open = () => view.open((mount) => <Settings settings={settings} info={info} {...mount} />);
+    const open = () =>
+      view.open((mount) => <Settings settings={settings} shortcutRegistry={shortcutRegistry} info={info} {...mount} />);
     ctx.onDispose(view.dispose);
     ctx.onDispose(ctx.get(userMenu).register('Frametica settings', open));
     ctx.provide(openSettings, open);

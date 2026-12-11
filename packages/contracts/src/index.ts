@@ -100,9 +100,40 @@ export interface ToolbarRegistry {
 
 export const toolbar = capability<ToolbarRegistry>('toolbar');
 
+export interface ShortcutBinding {
+  readonly key: string;
+  readonly enabled: boolean;
+  readonly defaultKey?: string;
+}
+
+export interface ShortcutPreference {
+  readonly enabled: boolean;
+  readonly bindings: readonly ShortcutBinding[];
+}
+
+export type ShortcutPreferences = Readonly<Partial<Record<string, ShortcutPreference>>>;
+
+export interface ShortcutAction {
+  readonly id: string;
+  readonly label: string;
+  readonly defaults?: readonly string[];
+  readonly native?: boolean;
+  readonly repeat?: boolean;
+  when?(player: Player, binding: ShortcutBinding): boolean;
+  run(player: Player, binding: ShortcutBinding, event: KeyboardEvent): void | Promise<void>;
+}
+
+export interface ShortcutRegistry {
+  register(action: ShortcutAction): Dispose;
+  list(this: void): readonly ShortcutAction[];
+  watch(this: void, listener: () => void): Dispose;
+}
+
+export const shortcuts = capability<ShortcutRegistry>('shortcuts');
+
 export const speedLimits = { min: 0.25, max: 4 } as const;
-export const speedCommand =
-  capability<(playerId: string, operation: 'up' | 'down' | 'reset' | number) => number>('playback.speed');
+export type SpeedOperation = 'up' | 'down' | 'reset' | number;
+export const speedCommand = capability<(playerId: string, operation: SpeedOperation) => number>('playback.speed');
 export const captureCommand = capability<(playerId: string) => Promise<Blob>>('capture.frame');
 export interface CapturedFrame {
   readonly id: number;
@@ -159,6 +190,7 @@ export interface Preferences {
   readonly speedPanel: 'native' | 'advanced';
   readonly speedPresets: readonly number[];
   readonly enabled: Readonly<Record<string, boolean>>;
+  readonly shortcuts: ShortcutPreferences;
 }
 
 export interface PreferencesService {

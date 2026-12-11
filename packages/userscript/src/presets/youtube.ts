@@ -10,6 +10,7 @@ import { youtubeFrameCapture } from '@frametica/plugins/youtube-frame-capture';
 import { youtubeNavigation } from '@frametica/plugins/youtube-navigation';
 import { youtubePlayer } from '@frametica/plugins/youtube-player';
 import { youtubeShareCard } from '@frametica/plugins/youtube-share-card';
+import { youtubeShortcuts } from '@frametica/plugins/youtube-shortcuts';
 import { youtubeSpeedControl } from '@frametica/plugins/youtube-speed-control';
 import { youtubeThumbnailProvider } from '@frametica/plugins/youtube-thumbnail-provider';
 import { youtubeToolbarSlots } from '@frametica/plugins/youtube-toolbar-slots';
@@ -40,6 +41,7 @@ export default definePreset({
     captionExport,
     captionTool,
     settingsTool,
+    youtubeShortcuts,
     youtubeWebFullscreen,
     youtubeWebFullscreenButton,
   ],

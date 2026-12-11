@@ -1,14 +1,15 @@
-import { players, preferences, requirePlayer, speedCommand, speedLimits } from '@frametica/contracts';
+import { players, preferences, requirePlayer, shortcuts, speedCommand, speedLimits } from '@frametica/contracts';
+import type { SpeedOperation } from '@frametica/contracts';
 import { definePlugin } from '@frametica/core';
 
 export const playbackSpeed = definePlugin({
   id: 'playback-speed',
-  requires: [players, preferences],
+  requires: [players, preferences, shortcuts],
   provides: [speedCommand],
   activate(ctx) {
     const service = ctx.get(players);
     const settings = ctx.get(preferences);
-    ctx.provide(speedCommand, (id, operation) => {
+    function setSpeed(id: string, operation: SpeedOperation) {
       const player = requirePlayer(service, id);
       const step = settings.get().speedStep;
       const requested =
@@ -29,6 +30,18 @@ export const playbackSpeed = definePlugin({
       } catch {
         throw new Error('The player does not support this speed.');
       }
-    });
+    }
+    ctx.provide(speedCommand, setSpeed);
+    for (const operation of ['up', 'down'] as const) {
+      ctx.onDispose(
+        ctx.get(shortcuts).register({
+          id: `playback.speed-${operation}`,
+          label: operation === 'up' ? 'Increase playback speed' : 'Decrease playback speed',
+          run: (player) => {
+            setSpeed(player.id, operation);
+          },
+        }),
+      );
+    }
   },
 });

@@ -3,8 +3,16 @@ import { frameGalleryState } from '@frametica/plugins/frame-gallery';
 import { frameGalleryView } from '@frametica/plugins/frame-gallery-view';
 import { playbackSpeed } from '@frametica/plugins/playback-speed';
 import { settingsPanel } from '@frametica/plugins/settings-panel';
+import { shortcutRegistry } from '@frametica/plugins/shortcuts';
 
-export const commonPlugins = [playbackSpeed, frameCapture, frameGalleryState, frameGalleryView, settingsPanel] as const;
+export const commonPlugins = [
+  shortcutRegistry,
+  playbackSpeed,
+  frameCapture,
+  frameGalleryState,
+  frameGalleryView,
+  settingsPanel,
+] as const;
 
 export const commonFeatures = [
   {

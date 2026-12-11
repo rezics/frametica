@@ -166,6 +166,146 @@ test('settings toggle only the dependent UI, roll back failed writes, and persis
   await expect(page.getByRole('button', { name: 'Capture video frame' })).toBeEnabled();
 });
 
+test('YouTube shortcut defaults toggle web fullscreen and open the playlist chooser', async ({ page }) => {
+  await mockHost(page, new URL(youtubeUrl).origin);
+  await page.goto(youtubeUrl);
+  await page.evaluate(() => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<input aria-label="Comment">
+       <ytd-watch-metadata><div id="actions"><button-view-model>
+         <button type="button">Save to playlist</button>
+       </button-view-model></div></ytd-watch-metadata>
+       <dialog aria-label="Save to playlist"><button type="button">Watch later</button></dialog>`,
+    );
+    const chooser = document.querySelector('dialog');
+    const model = document.querySelector('button-view-model');
+    model.data = { iconName: 'PLAYLIST_ADD', onTap: { serialCommand: { commands: [] } } };
+    model.querySelector('button').addEventListener('click', () => chooser.showModal());
+  });
+  await page.addScriptTag({ path: youtube });
+  const player = page.locator('#movie_player');
+  const fullscreen = page.getByRole('button', { name: 'Web fullscreen', exact: true });
+  await expect(fullscreen).toBeVisible();
+  const comment = page.getByRole('textbox', { name: 'Comment' });
+  await comment.press('w');
+  await expect(comment).toHaveValue('w');
+  await expect(player).not.toHaveAttribute('data-frametica-web-fullscreen');
+  await comment.evaluate((input) => input.blur());
+
+  await page.keyboard.press('w');
+  await expect(player).toHaveAttribute('data-frametica-web-fullscreen');
+  await page.evaluate(() => window.frameticaMenus.get('Frametica settings')());
+  await expect(page.getByRole('dialog', { name: 'Frametica settings' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Frametica settings' })).toHaveCount(0);
+  await expect(player).toHaveAttribute('data-frametica-web-fullscreen');
+  await page.keyboard.press('Escape');
+  await expect(fullscreen).toBeVisible();
+  await page.keyboard.press('w');
+  await page.keyboard.press('w');
+  await expect(fullscreen).toBeVisible();
+
+  const chooser = page.getByRole('dialog', { name: 'Save to playlist' });
+  await page.keyboard.press('s');
+  await expect(chooser).toHaveCount(0);
+  await page.evaluate(() => {
+    const model = document.querySelector('button-view-model');
+    model.data.onTap.serialCommand.commands.push({
+      innertubeCommand: {
+        showSheetCommand: { panelLoadingStrategy: { requestTemplate: { panelId: 'PAadd_to_playlist' } } },
+      },
+    });
+  });
+  await page.keyboard.press('s');
+  await expect(chooser).toBeVisible();
+  await expect(chooser.getByRole('button', { name: 'Watch later' })).toBeVisible();
+});
+
+test('YouTube shortcut settings add aliases, block conflicts, and disable or restore native keys', async ({ page }) => {
+  await mockHost(page, new URL(youtubeUrl).origin);
+  await page.addInitScript(() => {
+    window.playerKeys = [];
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'k' || event.key === ' ') window.playerKeys.push([event.key, event.isTrusted]);
+    });
+  });
+  await page.goto(youtubeUrl);
+  await page.addScriptTag({ path: youtube });
+  const dialog = page.getByRole('dialog', { name: 'Frametica settings' });
+  const playPause = dialog.getByRole('group', { name: 'Play / pause', exact: true });
+  const playerKeys = () => page.evaluate(() => window.playerKeys);
+  async function openShortcuts() {
+    await expect.poll(() => page.evaluate(() => window.frameticaMenus.has('Frametica settings'))).toBe(true);
+    await page.evaluate(() => window.frameticaMenus.get('Frametica settings')());
+    await dialog.getByRole('button', { name: 'Shortcuts', exact: true }).click();
+  }
+  async function save() {
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+  }
+
+  await expect(page.getByRole('button', { name: 'Web fullscreen', exact: true })).toBeVisible();
+  await page.keyboard.press('k');
+  expect(await playerKeys()).toEqual([['k', true]]);
+  await openShortcuts();
+  await playPause.getByRole('button', { name: 'Add key' }).click();
+  await page.keyboard.press('w');
+  await expect(dialog.getByRole('alert')).toContainText('W is already assigned to Web fullscreen');
+  await page.keyboard.press('z');
+  await expect(playPause.getByRole('button', { name: 'Change Z' })).toBeVisible();
+  await playPause.getByRole('switch', { name: 'Enable K', exact: true }).click();
+  const nativeFullscreen = dialog.getByRole('group', { name: 'YouTube fullscreen', exact: true });
+  await nativeFullscreen.getByRole('button', { name: 'Change F' }).click();
+  await page.keyboard.press('q');
+  await expect(nativeFullscreen.getByRole('button', { name: 'Change Q' })).toBeVisible();
+  await save();
+
+  await page.reload();
+  await page.addScriptTag({ path: youtube });
+  await expect(page.getByRole('button', { name: 'Web fullscreen', exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    const player = document.getElementById('movie_player');
+    player.addEventListener('keydown', (event) => {
+      if (event.key === 'f') void player.requestFullscreen();
+    });
+  });
+  const player = page.locator('#movie_player');
+  await player.evaluate((node) => {
+    node.tabIndex = -1;
+    node.focus();
+  });
+  await page.keyboard.press('f');
+  expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
+  await page.keyboard.press('q');
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement?.id)).toBe('movie_player');
+  await page.evaluate(() => document.exitFullscreen());
+  await page.keyboard.press('k');
+  await page.keyboard.press('z');
+  await page.keyboard.press('Space');
+  expect(await playerKeys()).toEqual([
+    ['k', false],
+    [' ', true],
+  ]);
+  await openShortcuts();
+  await expect(playPause.getByRole('switch', { name: 'Enable K', exact: true })).not.toBeChecked();
+  await playPause.getByRole('switch', { name: 'Enable shortcuts for Play / pause' }).click();
+  await save();
+  await page.keyboard.press('z');
+  await page.keyboard.press('Space');
+  expect(await playerKeys()).toHaveLength(2);
+  await openShortcuts();
+  await playPause.getByRole('button', { name: 'Reset', exact: true }).click();
+  await save();
+  await page.keyboard.press('k');
+  await page.keyboard.press('z');
+  expect(await playerKeys()).toEqual([
+    ['k', false],
+    [' ', true],
+    ['k', true],
+  ]);
+});
+
 test('the gallery keeps newest screenshots first and supports seek, copy, remove and batch saving', async ({
   page,
 }) => {
@@ -672,7 +812,7 @@ test('the right tools launcher slides out only in normal mode, including through
   });
 
   const web = player.getByRole('button', { name: 'Web fullscreen', exact: true });
-  expect(await web.evaluate((node) => node.nextElementSibling.className)).toBe('ytp-fullscreen-button');
+  await expect(web.locator('+ .ytp-fullscreen-button')).toHaveCount(1);
   await web.click();
   await expect(dock).toHaveCount(0);
   await expect(player.getByRole('button', { name: 'Exit web fullscreen' })).toHaveAttribute('aria-pressed', 'true');

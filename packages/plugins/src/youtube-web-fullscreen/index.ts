@@ -1,4 +1,4 @@
-import { players, playerView, toggleWebFullscreen } from '@frametica/contracts';
+import { players, playerView, shortcuts, toggleWebFullscreen } from '@frametica/contracts';
 import type { Player } from '@frametica/contracts';
 import { definePlugin } from '@frametica/core';
 import { element } from '../shared/dom';
@@ -20,7 +20,7 @@ const styles = `
 
 export const youtubeWebFullscreen = definePlugin({
   id: 'youtube-web-fullscreen',
-  requires: [players, playerView],
+  requires: [players, playerView, shortcuts],
   provides: [toggleWebFullscreen],
   activate(ctx) {
     const service = ctx.get(players);
@@ -67,11 +67,21 @@ export const youtubeWebFullscreen = definePlugin({
       window.dispatchEvent(new Event('resize'));
     }
 
-    ctx.provide(toggleWebFullscreen, () => {
+    const toggle = () => {
       const player = service.current();
       if (active) exit();
       else if (player && view.mode() !== 'fullscreen') enter(player);
-    });
+    };
+    ctx.provide(toggleWebFullscreen, toggle);
+    ctx.onDispose(
+      ctx.get(shortcuts).register({
+        id: 'player.toggle-web-fullscreen',
+        label: 'Web fullscreen',
+        defaults: ['w', 'escape'],
+        when: (_player, binding) => (binding.defaultKey === 'escape' ? !!active : view.mode() !== 'fullscreen'),
+        run: toggle,
+      }),
+    );
 
     ctx.onDispose(
       service.watch(() => {
@@ -89,16 +99,6 @@ export const youtubeWebFullscreen = definePlugin({
       (event) => {
         if (!active || !(event.target instanceof Element) || !active.player.root.contains(event.target)) return;
         if (event.target.closest('.ytp-size-button, .ytp-fullscreen-button')) exit();
-      },
-      { capture: true, signal: ctx.signal },
-    );
-    document.addEventListener(
-      'keydown',
-      (event) => {
-        if (!active || event.key !== 'Escape' || event.defaultPrevented) return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        exit();
       },
       { capture: true, signal: ctx.signal },
     );

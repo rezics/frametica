@@ -1,10 +1,10 @@
-import { captureCommand, frameGallery, players, requirePlayer } from '@frametica/contracts';
+import { captureCommand, frameGallery, players, requirePlayer, shortcuts } from '@frametica/contracts';
 import type { CapturedFrame } from '@frametica/contracts';
 import { definePlugin, notifications } from '@frametica/core';
 
 export const frameGalleryState = definePlugin({
   id: 'frame-gallery',
-  requires: [captureCommand, players],
+  requires: [captureCommand, players, shortcuts],
   provides: [frameGallery],
   activate(ctx) {
     const service = ctx.get(players);
@@ -21,21 +21,22 @@ export const frameGalleryState = definePlugin({
       const player = service.current();
       if (player && (frame.mediaId ? player.mediaId === frame.mediaId : player.id === frame.playerId)) return player;
     }
+    async function addFrame(id: string) {
+      const player = requirePlayer(service, id);
+      const sequence = ++nextId;
+      const time = Number.isFinite(player.time) ? Math.max(0, player.time) : 0;
+      const filename = `frametica-${new Date().toISOString().replace(/[:.]/g, '-')}-${sequence}.png`;
+      const blob = await capture(id);
+      ctx.signal.throwIfAborted();
+      update(
+        [
+          ...frames,
+          { id: sequence, mediaId: player.mediaId, playerId: id, time, filename, blob, link: player.linkAt?.(time) },
+        ].sort((first, second) => second.id - first.id),
+      );
+    }
     ctx.provide(frameGallery, {
-      async capture(id) {
-        const player = requirePlayer(service, id);
-        const sequence = ++nextId;
-        const time = Number.isFinite(player.time) ? Math.max(0, player.time) : 0;
-        const filename = `frametica-${new Date().toISOString().replace(/[:.]/g, '-')}-${sequence}.png`;
-        const blob = await capture(id);
-        ctx.signal.throwIfAborted();
-        update(
-          [
-            ...frames,
-            { id: sequence, mediaId: player.mediaId, playerId: id, time, filename, blob, link: player.linkAt?.(time) },
-          ].sort((first, second) => second.id - first.id),
-        );
-      },
+      capture: addFrame,
       frames: () => frames,
       watch: changes.watch,
       remove: (id) => update(frames.filter((frame) => frame.id !== id)),
@@ -47,5 +48,13 @@ export const frameGalleryState = definePlugin({
         else if (frame.link) window.open(frame.link.href, '_blank', 'noopener,noreferrer');
       },
     });
+    ctx.onDispose(
+      ctx.get(shortcuts).register({
+        id: 'capture.frame',
+        label: 'Capture video frame',
+        when: (player) => player.canCapture,
+        run: (player) => addFrame(player.id),
+      }),
+    );
   },
 });

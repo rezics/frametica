@@ -19,6 +19,8 @@ In normal view, the right-edge box button peeks out and slides into view when ho
 
 **Web fullscreen** sits next to the native fullscreen control and fills the current browser viewport. Select it again or press **Esc** to return to the previous layout.
 
+**Frametica settings → Shortcuts** lists actions from Frametica and YouTube. Add multiple keys to an action, disable individual keys or an entire action, or reset an action to its defaults. On YouTube, **W** toggles Frametica web fullscreen, **Esc** exits it, and **S** opens the current video's **Save to playlist** chooser when YouTube exposes its chooser button. YouTube’s registered keys keep their usual behavior unless you change them here. Browser shortcuts remain under browser control.
+
 Open **Frametica tools → Create share card** to preview a YouTube card with the video cover, channel banner and avatar, title, and available stats. **Copy PNG** and **Download PNG** export the same 1200 × 1000 image.
 
 ## Build and install

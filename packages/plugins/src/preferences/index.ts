@@ -1,5 +1,5 @@
 import { preferences } from '@frametica/contracts';
-import type { FeatureOption, Preferences } from '@frametica/contracts';
+import type { FeatureOption, Preferences, ShortcutBinding, ShortcutPreferences } from '@frametica/contracts';
 import { definePlugin, notifications } from '@frametica/core';
 
 const initialSpeeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
@@ -13,6 +13,32 @@ function record(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
 }
 
+function normalizeShortcuts(value: unknown): ShortcutPreferences {
+  return Object.freeze(
+    Object.fromEntries(
+      Object.entries(record(value)).flatMap(([id, entry]) => {
+        const { enabled, bindings } = record(entry);
+        if (!Array.isArray(bindings)) return [];
+        const keys = new Set<string>();
+        const valid = bindings.flatMap((item: unknown): ShortcutBinding[] => {
+          const binding = record(item);
+          const { key, defaultKey } = binding;
+          if (typeof key !== 'string' || !key || key.length > 80 || keys.has(key)) return [];
+          keys.add(key);
+          return [
+            Object.freeze({
+              key,
+              enabled: binding.enabled !== false,
+              ...(typeof defaultKey === 'string' ? { defaultKey } : {}),
+            }),
+          ];
+        });
+        return [[id, Object.freeze({ enabled: enabled !== false, bindings: Object.freeze(valid) })]];
+      }),
+    ),
+  );
+}
+
 export async function createPreferences(
   storage: PreferencesStorage,
   features: readonly FeatureOption[],
@@ -21,7 +47,7 @@ export async function createPreferences(
   showSpeedPanelSetting = false,
 ) {
   function normalize(value: unknown): Preferences {
-    const { enabled, speedStep, speedPanel, speedPresets } = record(value);
+    const { enabled, speedStep, speedPanel, speedPresets, shortcuts } = record(value);
     const flags = record(enabled);
     const saved = Array.isArray(speedPresets)
       ? speedPresets.filter((item): item is number => typeof item === 'number' && Number.isFinite(item) && item > 0)
@@ -33,6 +59,7 @@ export async function createPreferences(
           : defaultStep,
       speedPanel: speedPanel === 'advanced' ? 'advanced' : 'native',
       speedPresets: Object.freeze([...new Set(saved)].sort((first, second) => first - second)),
+      shortcuts: normalizeShortcuts(shortcuts),
       enabled: Object.freeze(
         Object.fromEntries(
           features.map(({ id, defaultEnabled }) => [id, typeof flags[id] === 'boolean' ? flags[id] : defaultEnabled]),
