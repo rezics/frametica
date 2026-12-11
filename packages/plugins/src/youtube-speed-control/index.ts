@@ -7,7 +7,8 @@ import { createSpeedList } from './speed-list';
 const styles = `
 #movie_player [data-frametica-speed-mode] { min-height: var(--frametica-speed-height, 0); }
 #movie_player [data-frametica-speed-mode="advanced"] > [data-frametica-native-speed] { display: none !important; }
-#movie_player .frametica-speed-list[hidden], #movie_player .frametica-speed-switch[hidden] { display: none !important; }
+#movie_player .frametica-speed-list[hidden], #movie_player .frametica-speed-switch[hidden],
+#movie_player .frametica-speed-toolbar > [hidden] { display: none !important; }
 #movie_player .frametica-speed-switch { display: flex; justify-content: flex-end; height: 34px; padding: 0 12px; }
 #movie_player .frametica-speed-switch button, #movie_player .frametica-speed-list button { min-width: 28px; width: auto;
   height: 28px; padding: 0 8px; color: inherit; background: transparent; border-radius: 5px; font: inherit; }
@@ -21,9 +22,10 @@ const styles = `
 #movie_player .frametica-speed-list .frametica-speed-select { flex: 1; text-align: start; }
 #movie_player .frametica-speed-list .frametica-speed-select[aria-pressed="true"] { font-weight: 700; background: #ffffff30; }
 #movie_player .frametica-speed-list .frametica-speed-remove { display: grid; place-items: center; }
-#movie_player .frametica-speed-list form { display: flex; align-items: center; gap: 7px; }
-#movie_player .frametica-speed-list form button { display: inline-flex; align-items: center; gap: 4px; background: #ffffff19; }
-#movie_player .frametica-speed-list input { box-sizing: border-box; min-width: 0; flex: 1; height: 28px; padding: 3px 7px;
+#movie_player .frametica-speed-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+#movie_player .frametica-speed-toolbar .frametica-speed-add { display: grid; place-items: center; }
+#movie_player .frametica-speed-toolbar form { width: 5.75em; }
+#movie_player .frametica-speed-list input { box-sizing: border-box; min-width: 0; width: 100%; height: 28px; padding: 3px 7px;
   color: inherit; border: 1px solid #ffffff55; border-radius: 5px; background: transparent; font: inherit; appearance: textfield; }
 #movie_player .frametica-speed-list input::-webkit-inner-spin-button { appearance: none; }
 `;
@@ -57,6 +59,7 @@ export const youtubeSpeedControl = definePlugin({
     function setMode(next: typeof mode) {
       if (!active) return;
       mode = next;
+      if (mode === 'native') list.dismissEditor();
       footer.hidden = mode === 'advanced';
       list.panel.hidden = mode !== 'advanced';
       active.shell.dataset.frameticaSpeedMode = active.popup.dataset.frameticaSpeedMode = next;
@@ -78,6 +81,7 @@ export const youtubeSpeedControl = definePlugin({
 
     function restore() {
       if (!active) return;
+      list.dismissEditor();
       footer.remove();
       list.panel.remove();
       active.native.removeAttribute('data-frametica-native-speed');

@@ -17,26 +17,39 @@ export function createSpeedList(presets: Presets, apply: (speed: number) => void
   back.className = 'ytp-button frametica-speed-native';
   back.type = 'button';
   back.addEventListener('click', nativeMode);
+  const toolbar = element('div');
+  toolbar.className = 'frametica-speed-toolbar';
   const form = element('form');
+  form.hidden = true;
   const input = element('input');
   input.type = 'number';
   input.step = 'any';
   input.required = true;
-  input.placeholder = 'Speed';
+  input.placeholder = 'e.g. 1.3';
   input.setAttribute('aria-label', 'New playback speed');
-  const add = element('button', 'Add speed');
-  add.className = 'ytp-button';
-  add.type = 'submit';
-  add.prepend(icon('plus', 16));
-  form.append(input, add);
+  const add = element('button');
+  add.className = 'ytp-button frametica-speed-add';
+  add.type = 'button';
+  add.title = 'Add speed';
+  add.setAttribute('aria-label', 'Add speed');
+  add.append(icon('plus', 16));
+  form.append(input);
+  toolbar.append(back, add, form);
   const status = element('div');
   status.setAttribute('role', 'status');
-  panel.append(back, list, form, status);
+  panel.append(toolbar, list, status);
   let saving = false;
   let activeRate = 1;
 
   function describe(error: unknown) {
     status.textContent = error instanceof Error ? error.message : 'Could not change playback speed.';
+  }
+
+  function dismissEditor() {
+    form.hidden = true;
+    add.hidden = false;
+    input.value = '';
+    status.textContent = '';
   }
 
   async function save(action: () => Promise<void>, success: () => void) {
@@ -45,14 +58,15 @@ export function createSpeedList(presets: Presets, apply: (speed: number) => void
     refresh(activeRate);
     try {
       await action();
-      status.textContent = '';
-      success();
     } catch (error) {
       describe(error);
+      return;
     } finally {
       saving = false;
       refresh(activeRate);
     }
+    status.textContent = '';
+    success();
   }
 
   function addRow(rate: number) {
@@ -75,11 +89,37 @@ export function createSpeedList(presets: Presets, apply: (speed: number) => void
     remove.setAttribute('aria-label', `Remove ${rate}×`);
     remove.title = `Remove ${rate}×`;
     remove.append(icon('x', 14));
-    remove.addEventListener('click', () => { void save(() => presets.remove(rate), () => input.focus()); });
+    remove.addEventListener('click', () => {
+      const neighbor = row.nextElementSibling ?? row.previousElementSibling;
+      void save(() => presets.remove(rate), () => {
+        if (panel.isConnected && !panel.hidden) {
+          (neighbor?.querySelector('button') ?? add).focus();
+        }
+      });
+    });
     row.append(select, remove);
     return { row, select, remove };
   }
 
+  add.addEventListener('click', () => {
+    status.textContent = '';
+    form.hidden = false;
+    add.hidden = true;
+    input.focus();
+  });
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      form.requestSubmit();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!saving) {
+        dismissEditor();
+        add.focus();
+      }
+    }
+  });
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const rate = input.valueAsNumber;
@@ -88,9 +128,9 @@ export function createSpeedList(presets: Presets, apply: (speed: number) => void
       return;
     }
     void save(() => presets.add(rate), () => {
-      input.value = '';
-      const added = buttons.get(rate)?.select;
-      added?.focus();
+      if (form.hidden) return;
+      dismissEditor();
+      if (panel.isConnected && !panel.hidden) buttons.get(rate)?.select.focus();
     });
   });
   panel.addEventListener('click', (event) => event.stopPropagation());
@@ -122,10 +162,11 @@ export function createSpeedList(presets: Presets, apply: (speed: number) => void
       previous = entry.row;
     }
     if (add.disabled !== saving) add.disabled = saving;
+    if (input.readOnly !== saving) input.readOnly = saving;
   }
 
   return {
-    panel, refresh,
-    focus() { (buttons.get(activeRate)?.select ?? input).focus(); },
+    panel, refresh, dismissEditor,
+    focus() { (buttons.get(activeRate)?.select ?? add).focus(); },
   };
 }

@@ -9,7 +9,7 @@ Frametica is a local browser toolkit for changing video playback speed, saving a
 
 To use both scripts together, the default preset excludes `https://www.youtube.com/*`. Each preset has its own settings, also available via the **Frametica settings** userscript menu. The generic toolbar starts with a `0.25×` speed step. Frame capture is available when the browser allows reading the current frame.
 
-On YouTube, **Settings → Playback speed** opens the native speed controls by default. **Advanced Mode** at the bottom opens a vertical list where you can apply, add, and remove speeds. Saved values survive reloads. Choose **Advanced** under **Default playback speed panel** in Frametica settings to open the vertical list directly. Playback at a saved speed depends on browser and player support.
+On YouTube, **Settings → Playback speed** opens the native speed controls by default. **Advanced Mode** at the bottom opens a vertical list where you can apply, add, and remove speeds. Select **+**, type a speed, and press **Enter** to save it. **Esc** cancels the entry. Saved values survive reloads. Choose **Advanced** under **Default playback speed panel** in Frametica settings to open the vertical list directly. Playback at a saved speed depends on browser and player support.
 
 The subtitle widget exports the active YouTube transcript as WebVTT. It uses the language selected in YouTube's transcript panel and estimates cue end times from adjacent starts when the transcript supplies only start times. Videos with a usable YouTube transcript support this export. [YouTube transcript help](https://support.google.com/youtube/answer/15930243)
 
