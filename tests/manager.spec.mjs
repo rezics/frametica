@@ -111,6 +111,29 @@ test('a local source is inert until installation, remains optional and can be re
   await expect(button(dialog, 'Study mode')).toHaveCount(0);
 });
 
+test('the bundled registry file installs localized study commands and Bilibili theme variants', async ({ page }) => {
+  const dialog = await mount(page);
+  await button(dialog, 'Sources').click();
+  await dialog.getByLabel('Open file').setInputFiles(resolve('../registry/index.json'));
+  await button(dialog, 'Add source').click();
+  await button(dialog, 'Browse Frametica Extras').click();
+  for (const name of ['Study shortcuts', 'Sakura']) {
+    await button(dialog, name).click();
+    await button(dialog, 'Install').click();
+    await button(page.getByRole('dialog', { name: 'Install · ' + name }), 'Install').click();
+    if (name === 'Study shortcuts') await button(dialog, 'Plugin library').click();
+  }
+  await button(dialog, 'Apply theme').click();
+  await expect(page.locator('[data-frametica-modal="settings"]')).toHaveAttribute('data-skin', 'bilibili');
+  await button(dialog, 'Appearance').click();
+  await button(dialog, '简体中文').click();
+  await button(page, '保存').click();
+  await button(page, 'Frametica 工具').click();
+  await button(page, '精听倍速').click();
+  await expect(page.locator('video')).toHaveJSProperty('playbackRate', 0.8);
+  await expect(page.locator('[data-frametica-tools]')).toHaveCSS('--fm-brand', '#e54c87');
+});
+
 test('a settings backup excludes sources and restores saved fields only after confirmation', async ({ page }) => {
   const dialog = await mount(page);
   const toggle = dialog.getByRole('switch', { name: 'Playback speed' });

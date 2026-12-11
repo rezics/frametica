@@ -31,6 +31,9 @@ test('registry boundaries reject unusable manifests, code, CSS payloads and dupl
     catalog({ ...pkg, version: '1.0.a' }),
     catalog({ ...pkg, theme: { ...pkg.theme, accent: 'url(https://example.org)' } }),
     catalog({ ...pkg, theme: undefined, entry: 'alert(1)' }),
+    catalog({ ...pkg, entry: 'extra.js' }),
+    catalog({ ...pkg, css: '.player { display:none }' }),
+    catalog({ ...pkg, zh: { label: 2, description: '介绍' } }),
     catalog({ ...pkg, commands: [{ id: 'run', action: 'mute', label: 'Click' }] }),
     catalog({ ...pkg, theme: undefined, commands: [{ id: 'run', action: 'script', label: 'Code' }] }),
     catalog({ ...pkg, theme: undefined, commands: [{ id: 'run', action: 'rate', value: 900, label: 'Invalid' }] }),
@@ -38,6 +41,60 @@ test('registry boundaries reject unusable manifests, code, CSS payloads and dupl
     expect(() => parse(invalid)).toThrow();
   expect(newer('1.10.0', '1.9.9')).toBe(true);
   expect(newer('1.10.0', '2.0.0')).toBe(false);
+  expect(() => parse({ ...catalog(), extra: '字'.repeat(180_000) })).toThrow('512 KiB');
+});
+
+test('updated commands retain custom values but never inherit bindings from another action', async ({ page }) => {
+  const command = (id, action, value) => ({ id, action, label: id, value });
+  const release = (version, commands) => catalog({ ...pkg, theme: undefined, version, commands });
+  let index = release('1.0.0', [
+    command('play', 'rate', 1.25),
+    command('seek', 'seek', -4),
+    command('more', 'volume', 10),
+  ]);
+  await page.route(sourceUrl, (route) =>
+    route.fulfill({ json: index, headers: { 'access-control-allow-origin': '*' } }),
+  );
+  await prepare(page);
+  await page.evaluate(async (url) => {
+    const { manager, prefs } = window.api;
+    await manager.addSource(url);
+    await manager.install('lab/cobalt');
+    await prefs.setOptions('lab/cobalt', { play: 1.4, more: 15 });
+    const binding = { enabled: true, bindings: [{ key: 'x', enabled: true }] };
+    await prefs.update({
+      shortcuts: {
+        'lab/cobalt/more': binding,
+        'playback.speed-up': { ...binding, bindings: [{ key: 'y', enabled: true }] },
+      },
+    });
+  }, sourceUrl);
+  index = catalog({ ...pkg, version: '1.1.0' });
+  await page.evaluate(() => window.api.manager.refreshSource('lab'));
+  expect((await item(page, 'lab/cobalt')).updateVersion).toBeUndefined();
+  index = release('1.1.0', [command('play', 'rate', 1.5), command('seek', 'seek', -6), command('more', 'seek', 30)]);
+  await page.evaluate(async () => {
+    await window.api.manager.refreshSource('lab');
+    await window.api.manager.update('lab/cobalt');
+  });
+  const config = async () => page.evaluate(() => window.api.prefs.get());
+  const after = await config();
+  expect(after.options['lab/cobalt']).toEqual({ play: 1.4, seek: -6, more: 30 });
+  expect(after.shortcuts['lab/cobalt/more']).toBeUndefined();
+  await page.reload();
+  await inject(page);
+  await page.evaluate(() => window.api.manager.rollback('lab/cobalt'));
+  const old = await config();
+  expect(old.options['lab/cobalt']).toEqual({ play: 1.4, seek: -4, more: 15 });
+  expect(old.shortcuts['lab/cobalt/more'].bindings[0].key).toBe('x');
+  expect(old.shortcuts['playback.speed-up'].bindings[0].key).toBe('y');
+  await page.evaluate(async () => {
+    const { manager } = window.api;
+    const backup = manager.exportSettings();
+    await manager.uninstall('lab/cobalt');
+    await manager.importSettings(backup);
+  });
+  expect((await config()).shortcuts['lab/cobalt/more']).toBeUndefined();
 });
 
 let bundle;

@@ -40,16 +40,23 @@ export function portableFeature(origin: Origin, pkg: Package): Feature {
   const settings: Record<string, SettingField> = {};
   const actions = new Set(pkg.commands.map(({ action }) => action));
   const deps = [...(actions.has('rate') ? [speedCommand] : []), ...(actions.has('capture') ? [frameGallery] : [])];
-  for (const { action, value, id: key, label } of pkg.commands) {
+  for (const { action, value, id: key, label, zh } of pkg.commands) {
     if (action === 'rate' || action === 'seek' || action === 'volume') {
       const unit = { volume: '%', rate: '×', seek: 's' }[action];
-      settings[key] = { type: 'number', label: label + ' (' + unit + ')', default: value!, ...limits[action] };
+      settings[key] = {
+        type: 'number',
+        label: label + ' (' + unit + ')',
+        zh: zh && zh + ' (' + unit + ')',
+        default: value!,
+        ...limits[action],
+      };
     }
   }
   return {
     id,
     label: pkg.label,
     description: pkg.description,
+    zh: pkg.zh,
     group: 'tools',
     defaultEnabled: true,
     settings,
@@ -80,11 +87,21 @@ export function portableFeature(origin: Origin, pkg: Package): Feature {
               }
               await control(player, command, amount);
             };
-            ctx.onDispose(ctx.get(shortcuts).register({ id: key, label: pkg.label + ' · ' + command.label, run }));
+            ctx.onDispose(
+              ctx
+                .get(shortcuts)
+                .register({
+                  id: key,
+                  label: pkg.label + ' · ' + command.label,
+                  zh: (pkg.zh?.label ?? pkg.label) + ' · ' + (command.zh ?? command.label),
+                  run,
+                }),
+            );
             ctx.onDispose(
               ctx.get(toolsPanel).add({
                 id: key,
                 label: command.label,
+                zh: command.zh,
                 icon: <Puzzle size={17} aria-hidden="true" />,
                 open() {
                   const player = service.current();

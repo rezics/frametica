@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "id": "frametica-examples",
+  "name": "Frametica Extras",
+  "plugins": [
+    {
+      "id": "study",
+      "version": "1.0.0",
+      "label": "Study shortcuts",
+      "description": "Rewind a phrase or switch between study speed and normal playback.",
+      "zh": {
+        "label": "听写与复习",
+        "description": "回听上一句，在精听倍速和正常播放之间切换。"
+      },
+      "author": "Frametica",
+      "sites": ["default", "youtube", "bilibili"],
+      "commands": [
+        {
+          "id": "replay",
+          "action": "seek",
+          "value": -5,
+          "label": "Replay last phrase",
+          "zh": "回听上一句"
+        },
+        {
+          "id": "slow",
+          "action": "rate",
+          "value": 0.8,
+          "label": "Study speed",
+          "zh": "精听倍速"
+        },
+        {
+          "id": "normal",
+          "action": "rate",
+          "value": 1,
+          "label": "Normal speed",
+          "zh": "正常倍速"
+        }
+      ]
+    },
+    {
+      "id": "notes",
+      "version": "1.0.0",
+      "label": "Video notes",
+      "description": "Copy the current timestamp and take a screenshot for your notes.",
+      "zh": {
+        "label": "视频笔记",
+        "description": "复制当前时间或截取画面，便于整理笔记。"
+      },
+      "author": "Frametica",
+      "sites": ["default", "youtube", "bilibili"],
+      "commands": [
+        {
+          "id": "time",
+          "action": "copy-time",
+          "label": "Copy timestamp",
+          "zh": "复制时间"
+        },
+        {
+          "id": "frame",
+          "action": "capture",
+          "label": "Capture for notes",
+          "zh": "截取笔记配图"
+        }
+      ]
+    },
+    {
+      "id": "sakura",
+      "version": "1.0.0",
+      "label": "Sakura",
+      "description": "Compact Bilibili controls with a soft pink accent.",
+      "zh": {
+        "label": "樱花粉",
+        "description": "沿用哔哩哔哩的紧凑布局，采用粉色强调。"
+      },
+      "author": "Frametica",
+      "sites": ["default", "youtube", "bilibili"],
+      "theme": {
+        "style": "bilibili",
+        "accent": "#e54c87",
+        "darkAccent": "#ff92bc"
+      }
+    },
+    {
+      "id": "graphite",
+      "version": "1.0.0",
+      "label": "Graphite",
+      "description": "YouTube controls with a cool blue accent.",
+      "zh": {
+        "label": "石墨蓝",
+        "description": "保留 YouTube 的胶囊按钮，使用冷蓝色强调。"
+      },
+      "author": "Frametica",
+      "sites": ["default", "youtube", "bilibili"],
+      "theme": {
+        "style": "youtube",
+        "accent": "#2865cd",
+        "darkAccent": "#91bdff"
+      }
+    }
+  ]
+}

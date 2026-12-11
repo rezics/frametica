@@ -1,5 +1,5 @@
-import type { Site, Theme } from '@frametica/contracts';
-import { record } from '../preferences';
+import type { ShortcutPreferences, Site, Theme } from '@frametica/contracts';
+import { normalizeShortcuts, record } from '../preferences';
 
 export const limits = {
   seek: { min: -3600, max: 3600, step: 0.1 },
@@ -9,6 +9,7 @@ export const limits = {
 export interface Command {
   readonly id: string;
   readonly label: string;
+  readonly zh?: string;
   readonly action:
     | keyof typeof limits
     | 'copy-time'
@@ -25,6 +26,7 @@ export interface Package {
   readonly version: string;
   readonly label: string;
   readonly description: string;
+  readonly zh?: { label: string; description: string };
   readonly author: string;
   readonly sites: readonly Site[];
   readonly commands: readonly Command[];
@@ -41,10 +43,15 @@ export interface Source extends Origin {
   readonly lastRefresh: number;
   readonly enabled: boolean;
 }
+export interface CommandSettings {
+  readonly options: Readonly<Record<string, number>>;
+  readonly shortcuts: ShortcutPreferences;
+}
 export interface Installation {
   readonly origin: Origin;
   readonly pkg: Package;
   readonly previous?: Package;
+  readonly previousConfig?: CommandSettings;
 }
 export interface Library {
   readonly sources: readonly Source[];
@@ -77,13 +84,14 @@ function parseCommand(raw: unknown): Command {
   const item = record(raw);
   const id = key(item.id);
   const label = text(item.label, 48);
+  const zh = item.zh === undefined ? undefined : text(item.zh, 48);
   const action = item.action;
   if (action === 'seek' || action === 'rate' || action === 'volume') {
     const { min, max } = limits[action];
     const value = item.value;
     if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max)
       throw new Error('Invalid value for ' + action);
-    return { id, label, action, value };
+    return { id, label, zh, action, value };
   }
   if (
     action === 'copy-time' ||
@@ -93,13 +101,17 @@ function parseCommand(raw: unknown): Command {
     action === 'play-pause' ||
     action === 'picture-in-picture'
   )
-    return { id, label, action };
+    return { id, label, zh, action };
   throw new Error('Unknown plugin action.');
 }
 
 function parsePackage(raw: unknown): Package {
   const item = record(raw);
   const version = text(item.version);
+  const translation = record(item.zh);
+  if (['entry', 'script', 'code', 'css', 'javascript'].some((key) => Object.hasOwn(item, key))) {
+    throw new Error('Executable plugins and custom stylesheets are not supported.');
+  }
   if (!/^(?:0|[1-9]\d{0,5})(?:\.(?:0|[1-9]\d{0,5})){2}$/.test(version))
     throw new Error('Expected a stable x.y.z plugin version.');
   if (
@@ -128,6 +140,10 @@ function parsePackage(raw: unknown): Package {
     version,
     label: text(item.label),
     description: text(item.description, 640),
+    zh:
+      item.zh === undefined
+        ? undefined
+        : { label: text(translation.label), description: text(translation.description, 640) },
     author: text(item.author),
     sites: [...new Set<Site>(item.sites)],
     commands: theme ? [] : items(item.commands, parseCommand, 12),
@@ -155,7 +171,8 @@ function origin(raw: unknown): Origin {
 }
 
 export function parseSource(json: string, url?: string): Source {
-  if (json.length > maxLength) throw new Error('Source exceeds 512 KiB.');
+  if (json.length > maxLength || new TextEncoder().encode(json).length > maxLength)
+    throw new Error('Source exceeds 512 KiB.');
   const source = record(JSON.parse(json));
   if (source.schemaVersion !== 1) throw new Error('Expected a Frametica registry with schemaVersion 1.');
   return {
@@ -231,11 +248,25 @@ export function readLibrary(raw: unknown, site: Site, report: (message: string) 
       const previous = entry.previous ? parsePackage(entry.previous) : undefined;
       if (
         !pkg.sites.includes(site) ||
-        (previous && (previous.id !== pkg.id || !previous.sites.includes(site))) ||
+        (previous && (previous.id !== pkg.id || !previous.sites.includes(site) || !!previous.theme !== !!pkg.theme)) ||
         installations.some((x) => packageId(x.origin, x.pkg) === packageId(owner, pkg))
       )
         throw new Error('Invalid installation');
-      installations.push({ origin: owner, pkg, previous });
+      const saved = record(entry.previousConfig);
+      const options = record(saved.options);
+      const previousConfig =
+        previous && entry.previousConfig
+          ? {
+              options: Object.fromEntries(
+                previous.commands.flatMap(({ id }) => {
+                  const value = options[id];
+                  return typeof value === 'number' && Number.isFinite(value) ? [[id, value]] : [];
+                }),
+              ),
+              shortcuts: normalizeShortcuts(saved.shortcuts),
+            }
+          : undefined;
+      installations.push({ origin: owner, pkg, previous, previousConfig });
     } catch {
       report('Ignored a damaged plugin.');
     }

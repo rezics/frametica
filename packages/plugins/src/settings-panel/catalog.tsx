@@ -205,7 +205,10 @@ function PackageActions({ plugin, installedNow }: { plugin: PluginListing; insta
   const { id, version, updateVersion, installed, builtin, canRollback } = plugin;
   if (builtin || (!installed && plugin.status === 'unsupported')) return null;
   const changed =
-    draft.options?.[id] !== undefined || draft.enabled?.[id] !== undefined || draft.appearance?.skin === id;
+    draft.options?.[id] !== undefined ||
+    draft.enabled?.[id] !== undefined ||
+    draft.appearance?.skin === id ||
+    Object.keys(draft.shortcuts ?? {}).some((key) => key.startsWith(id + '/'));
   const review = (update: boolean) => {
     const action = update ? t('Update', '更新') : t('Install', '安装');
     const permissions = (update ? plugin.updatePermissions : undefined) ?? plugin.permissions;
@@ -247,7 +250,10 @@ function PackageActions({ plugin, installedNow }: { plugin: PluginListing; insta
           onClick={() =>
             confirm({
               title: label(plugin, t),
-              description: t('Restore the previously installed version?', '恢复先前安装的版本？'),
+              description: t(
+                'Restore the previous version, command settings and shortcuts?',
+                '恢复上一版本及当时的指令设置与快捷键？',
+              ),
               action: t('Roll back', '回退'),
               run: () => manager.rollback(id),
             })

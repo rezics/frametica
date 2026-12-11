@@ -11,6 +11,7 @@ import { definePlugin, notifications, startRuntime } from '@frametica/core';
 import type { Plugin } from '@frametica/core';
 import { setAppearance } from '@frametica/ui/surface';
 import { normalizePreferences, record } from '../preferences';
+import { retainCommandKeys, versionChange } from './migration';
 import { createCatalog, plan, snapshot } from './catalog';
 import { platformTheme, themeCatalog } from './themes';
 import { loadSource, packageId, readLibrary } from './source';
@@ -164,16 +165,9 @@ export function startPlatform({ site, version, services, features, stored, write
       const found = item?.installation;
       const pkg = rollback ? found?.previous : item?.available;
       if (!found || !pkg) throw new Error('No matching version.');
-      const installations = current.library.installations.map((entry) =>
-        entry === found
-          ? {
-              ...found,
-              pkg,
-              previous: rollback ? undefined : found.pkg,
-            }
-          : entry,
-      );
-      return { library: { ...current.library, installations }, check: id };
+      const { installation, settings } = versionChange(id, found, pkg, current.settings, rollback);
+      const installations = current.library.installations.map((entry) => (entry === found ? installation : entry));
+      return { settings, library: { ...current.library, installations }, check: id };
     });
 
   const manager: PluginManager = {
@@ -232,9 +226,8 @@ export function startPlatform({ site, version, services, features, stored, write
         );
         const enabled = { ...current.settings.enabled };
         delete enabled[id];
-        const shortcuts = { ...current.settings.shortcuts };
-        for (const command of item.installation?.pkg.commands ?? []) delete shortcuts[id + '/' + command.id];
-        return { settings: { enabled, shortcuts }, library: { ...current.library, installations } };
+        const retained = retainCommandKeys(current.settings, installations);
+        return { settings: { enabled, ...retained }, library: { ...current.library, installations } };
       }),
     update: (id) => upgrade(id, false),
     rollback: (id) => upgrade(id, true),
@@ -261,7 +254,9 @@ export function startPlatform({ site, version, services, features, stored, write
         for (const id of Object.keys(enabled)) {
           if (Object.hasOwn(record(settings.enabled), id)) enabled[id] = normalized.enabled[id]!;
         }
-        return { settings: { ...normalized, enabled } };
+        return {
+          settings: { ...normalized, ...retainCommandKeys(normalized, current.library.installations), enabled },
+        };
       }),
   };
   const base = [

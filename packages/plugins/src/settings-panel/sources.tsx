@@ -85,7 +85,7 @@ function Source({ source, browse }: { source: PluginSource; browse: (id: string)
   );
 }
 
-function JsonInput({ label, read }: { label: string; read: (contents: string) => void }) {
+function JsonInput({ label, read, maxBytes }: { label: string; read: (contents: string) => void; maxBytes?: number }) {
   const { t, perform, busy } = useManager();
   return (
     <label className="fm-file">
@@ -101,6 +101,8 @@ function JsonInput({ label, read }: { label: string; read: (contents: string) =>
           event.target.value = '';
           if (!file) return;
           perform(async () => {
+            if (maxBytes && file.size > maxBytes)
+              throw new Error(t('Source exceeds 512 KiB.', '订阅源不能超过 512 KiB。'));
             const json = await file.text();
             if (!json.trimStart().startsWith('{')) throw new Error(t('Expected a JSON object.', '请提供 JSON 对象。'));
             read(json);
@@ -120,8 +122,8 @@ export function Sources({ browse }: { browse: (id: string) => void }) {
         <h3>{t('Add source', '添加订阅源')}</h3>
         <p className="mb-3 text-sm text-muted-foreground">
           {t(
-            'Paste an HTTPS index URL or a Frametica registry JSON file. Adding a source only reads its catalog.',
-            '粘贴 HTTPS 索引地址或 Frametica 插件源 JSON。添加订阅源只会读取目录。',
+            'Use an HTTPS URL with CORS enabled or open a Frametica JSON file. Sources can list themes and player commands. Adding one only reads its catalog.',
+            '粘贴允许跨域访问的 HTTPS 地址，或打开 Frametica JSON 文件。订阅源支持主题和播放器指令。添加时只读取目录。',
           )}
         </p>
         <textarea
@@ -135,7 +137,7 @@ export function Sources({ browse }: { browse: (id: string) => void }) {
           spellCheck={false}
         />
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-          <JsonInput label={t('Open file', '打开文件')} read={setInput} />
+          <JsonInput label={t('Open file', '打开文件')} read={setInput} maxBytes={512 * 1024} />
           <Button
             type="button"
             size="sm"

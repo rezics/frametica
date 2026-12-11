@@ -23,7 +23,7 @@ function fromPackage(origin: Origin, pkg: Package) {
   let feature = cache.get(pkg);
   if (!feature) {
     feature = pkg.theme
-      ? themeFeature(packageId(origin, pkg), pkg.label, pkg.description, pkg.theme)
+      ? { ...themeFeature(packageId(origin, pkg), pkg.label, pkg.description, pkg.theme), zh: pkg.zh }
       : portableFeature(origin, pkg);
     cache.set(pkg, feature);
   }
@@ -72,7 +72,12 @@ export function createCatalog(
       const current = items.get(id);
       if (current) {
         // Installed packages stay pinned even if another source reuses the old name.
-        if (current.origin.url === source.url && pkg.sites.includes(site) && newer(pkg.version, current.version))
+        if (
+          current.origin.url === source.url &&
+          !!current.feature.theme === !!pkg.theme &&
+          pkg.sites.includes(site) &&
+          newer(pkg.version, current.version)
+        )
           current.available = pkg;
       } else {
         items.set(id, {
