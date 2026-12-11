@@ -176,7 +176,8 @@ const visibility = enhancement({
             update();
           }
         });
-        observer.observe(player.root);
+        // Mini mode pins the video while the original player root scrolls away.
+        observer.observe(video);
         signal.addEventListener('abort', () => observer.disconnect(), { once: true });
       }
       document.addEventListener('visibilitychange', update, { signal });
@@ -290,19 +291,19 @@ function episode(step: number) {
 const episodeKeys = enhancement({
   ...interaction,
   id: 'bilibili-episode-keys',
-  localized: true,
   label: 'Episode shortcuts',
   zh: { label: '分 P 快捷键', description: '按 Alt + ↑ / ↓ 切换上一个或下一个分 P，可在快捷键设置中修改。' },
   description: 'Use Alt + Up / Down for the previous or next part. Change the bindings in Shortcuts.',
   requires: [shortcuts],
-  activate(ctx, _options, zh) {
+  activate(ctx) {
     const registry = ctx.get(shortcuts);
     for (const step of [-1, 1]) {
       const next = step === 1;
       ctx.onDispose(
         registry.register({
           id: next ? 'bilibili.next-part' : 'bilibili.previous-part',
-          label: next ? (zh ? '下一分 P' : 'Next video part') : zh ? '上一分 P' : 'Previous video part',
+          label: next ? 'Next video part' : 'Previous video part',
+          zh: next ? '下一分 P' : '上一分 P',
           defaults: [next ? 'Alt+arrowdown' : 'Alt+arrowup'],
           when: () => Boolean(episode(step)),
           run: () => episode(step)?.click(),

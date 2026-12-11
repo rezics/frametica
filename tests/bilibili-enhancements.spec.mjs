@@ -185,6 +185,34 @@ test('Bilibili playback defaults honor quality restrictions and restore speed wh
   expect(await page.evaluate(() => window.clicked)).toEqual(['80', 'auto', 'next', '80']);
 });
 
+test('Auto-pause follows the video in mini mode and resumes only after it becomes visible', async ({ page }) => {
+  await setup(page, { 'bilibili-auto-pause': { offscreen: true } }, player + '<div style="height:2000px"></div>');
+  const video = page.locator('video');
+  await video.evaluate((el) => {
+    Object.defineProperty(el, 'paused', { writable: true, value: false });
+    el.pause = () => {
+      el.paused = true;
+    };
+    el.play = async () => {
+      el.paused = false;
+    };
+    el.style.cssText = 'position:fixed;top:50px;left:50px;width:300px;height:160px';
+    document.getElementById('bilibili-player').style.height = '300px';
+  });
+  await run(page);
+  await page.evaluate(() => window.scrollTo(0, 1000));
+  await expect(page.locator('#bilibili-player')).not.toBeInViewport();
+  await expect(video).toBeInViewport();
+  await video.evaluate((el) => {
+    el.style.position = 'static';
+  });
+  await expect(video).toHaveJSProperty('paused', true);
+  await video.evaluate((el) => {
+    el.style.position = 'fixed';
+  });
+  await expect(video).toHaveJSProperty('paused', false);
+});
+
 test('Bilibili pointer controls attach once per player and URL cleanup retains functional parameters', async ({
   page,
 }) => {
