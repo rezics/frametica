@@ -1,13 +1,17 @@
 # Frametica
 
-Frametica is a local browser toolkit for changing video playback speed, saving a frame as a PNG, and opening or copying YouTube thumbnails. It is built as a userscript from a preset of plugins.
+Frametica is a local browser toolkit for changing video playback speed, saving a frame as a PNG, and accessing YouTube covers and subtitles. It is built as a userscript from a preset of plugins.
 
 | Preset | Built script | Where it runs |
 | --- | --- | --- |
 | `default` | `dist/frametica.user.js` | Top-level HTTP(S) pages with an HTML5 video. Uses the floating toolbar. |
-| `youtube` | `dist/frametica.youtube.user.js` | Desktop YouTube watch pages. Uses native toolbar slots with floating controls as a fallback. Adds thumbnail tools. |
+| `youtube` | `dist/frametica.youtube.user.js` | Desktop YouTube watch pages. Enhances YouTube's Playback speed submenu and adds a camera button at the left edge of its bottom-right controls. The left-side tools button opens covers, subtitle downloads, and settings. |
 
-To use both scripts together, the default preset excludes `https://www.youtube.com/*`. Each preset has its own settings. Open settings from the gear button or the **Frametica settings** userscript menu. The initial speed step is `0.25×`, with a supported range of `0.25×` to `4×` subject to the browser and player. Frame capture is available when the browser allows reading the current frame.
+To use both scripts together, the default preset excludes `https://www.youtube.com/*`. Each preset has its own settings, also available via the **Frametica settings** userscript menu. The generic toolbar starts with a `0.25×` speed step. Frame capture is available when the browser allows reading the current frame.
+
+On YouTube, **Settings → Playback speed** opens the native speed controls by default. **Advanced Mode** at the bottom opens a vertical list where you can apply, add, and remove speeds. Saved values survive reloads. Choose **Advanced** under **Default playback speed panel** in Frametica settings to open the vertical list directly. Playback at a saved speed depends on browser and player support.
+
+The subtitle widget exports the active YouTube transcript as WebVTT. It uses the language selected in YouTube's transcript panel and estimates cue end times from adjacent starts when the transcript supplies only start times. Videos with a usable YouTube transcript support this export. [YouTube transcript help](https://support.google.com/youtube/answer/15930243)
 
 ## Build and install
 
@@ -26,16 +30,20 @@ pnpm exec playwright install chromium
 pnpm test
 ```
 
-The tests run both built scripts against a synthetic video page. They exercise settings persistence, native and floating toolbar placements, player replacement, frame export, and thumbnail changes during navigation. Set `FRAMETICA_BROWSER_CHANNEL=chrome` to use an installed Chrome instead of Playwright's Chromium.
+The tests run both built scripts against video fixtures. They exercise settings persistence, native speed replacement and restoration, native camera placement, frame and subtitle export, and thumbnail changes during navigation. Set `FRAMETICA_BROWSER_CHANNEL=chrome` to use an installed Chrome instead of Playwright's Chromium.
 
 ## Plugins and presets
 
 Each built-in plugin has its own directory and entry point under `packages/plugins/src/`. It declares the service or command capabilities it provides and requires. `packages/core/` resolves the dependency graph, activates providers before consumers, and cleans them up in reverse order. Disabling a feature also deactivates its dependent plugins. `packages/contracts/` holds the interfaces shared across platform providers, features, and UI plugins.
 
-For example, `frame-capture` registers the `capture.frame` command. `frame-capture-button` submits a control that calls the command. `youtube-toolbar-slots` and `floating-toolbar-slots` offer positions with semantic roles and layout information. `toolbar-renderer` picks from the available positions and moves controls when the host page replaces a toolbar.
+For example, `frame-capture` registers the `capture.frame` command. The generic `frame-capture-button` contributes to the common floating toolbar, while `youtube-frame-capture` calls the same command from the native bottom-right controls. `youtube-speed-control` calls the shared speed command from YouTube's own gear menu. The shared `caption-export` plugin formats cues from a platform provider, and `caption-tool` contributes its download UI to the `tools-panel` capability. Adding another site can reuse these commands and replace the platform providers and presentation plugins through its preset.
+
+The left-side widget interaction was informed by the settings and widgets panel in [Bilibili Evolved](https://github.com/the1812/Bilibili-Evolved/blob/5015359/src/components/settings-panel/SettingsContainer.vue). The upstream checkout lives locally under the ignored `.temp/` directory.
 
 The files in `packages/userscript/src/presets/` select statically imported plugins, feature defaults, and URL patterns. To add a preset, define it in that directory and add its output name to `scripts/build.mjs`. Keep platform DOM access in the appropriate platform plugins and userscript-manager APIs in the userscript host.
 
 ## License and releases
 
 Frametica is licensed under [AGPL-3.0-only](LICENSE). Distribute the matching source and build scripts alongside the userscript, or link to them from the download. The build defaults to the `v<version>` source tag in this repository. Set `FRAMETICA_SOURCE_URL` to the matching source URL for a fork or another release location.
+
+The vector icons come from [Lucide 0.545.0](https://github.com/lucide-icons/lucide/tree/2811d60184abb0917b716da13d8841ded48d0c31/icons). The [upstream license notice](licenses/lucide.txt) is included in both compiled userscripts.

@@ -1,4 +1,4 @@
-import { preferences, toolbar, userMenu } from '@frametica/contracts';
+import { openSettings, preferences, userMenu } from '@frametica/contracts';
 import type { PreferencesService } from '@frametica/contracts';
 import { definePlugin } from '@frametica/core';
 import { element } from '../shared/dom';
@@ -36,7 +36,18 @@ function createPanel(settings: PreferencesService) {
   step.required = true;
   const stepLabel = element('label', 'Speed step');
   stepLabel.append(step);
-  form.append(stepLabel);
+  if (!settings.showSpeedPanelSetting) form.append(stepLabel);
+  const mode = element('select');
+  const native = element('option', 'YouTube native');
+  native.value = 'native';
+  const advanced = element('option', 'Advanced');
+  advanced.value = 'advanced';
+  mode.append(native, advanced);
+  if (settings.showSpeedPanelSetting) {
+    const modeLabel = element('label', 'Default playback speed panel');
+    modeLabel.append(mode);
+    form.append(modeLabel);
+  }
   const features = settings.features.map(({ id, label }) => {
     const checkbox = element('input');
     checkbox.type = 'checkbox';
@@ -69,7 +80,8 @@ function createPanel(settings: PreferencesService) {
     error.textContent = '';
     try {
       await settings.update({
-        speedStep: step.valueAsNumber,
+        ...(settings.showSpeedPanelSetting ? { speedPanel: mode.value === 'advanced' ? 'advanced' : 'native' }
+          : { speedStep: step.valueAsNumber }),
         enabled: Object.fromEntries(features.map(({ id, checkbox }) => [id, checkbox.checked])),
       });
       dialog.close();
@@ -86,6 +98,7 @@ function createPanel(settings: PreferencesService) {
       if (dialog.open) return;
       const saved = settings.get();
       step.value = String(saved.speedStep);
+      mode.value = saved.speedPanel;
       for (const { id, checkbox } of features) checkbox.checked = Boolean(saved.enabled[id]);
       error.textContent = '';
       document.body.append(host);
@@ -100,16 +113,12 @@ function createPanel(settings: PreferencesService) {
 
 export const settingsPanel = definePlugin({
   id: 'settings-panel',
-  requires: [preferences, toolbar, userMenu],
+  requires: [preferences, userMenu],
+  provides: [openSettings],
   activate(ctx) {
     const panel = createPanel(ctx.get(preferences));
     ctx.onDispose(panel.dispose);
     ctx.onDispose(ctx.get(userMenu).register('Frametica settings', panel.open));
-    ctx.onDispose(ctx.get(toolbar).contribute({
-      id: 'settings',
-      roles: ['utility'],
-      layout: { edge: 'bottom', align: 'end' },
-      controls: [{ id: 'open', text: '⚙', label: 'Frametica settings', run: panel.open }],
-    }));
+    ctx.provide(openSettings, panel.open);
   },
 });

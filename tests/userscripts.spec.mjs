@@ -58,6 +58,7 @@ test('builds self-contained, differently scoped scripts from independent presets
   for (const script of [generalScript, youtubeScript]) {
     expect(script.startsWith('// ==UserScript==\n')).toBeTruthy();
     expect(script).toContain('SPDX-License-Identifier: AGPL-3.0-only');
+    expect(script).toContain('Lucide 0.545.0');
     expect(script).not.toMatch(/^\/\/ @require\b/m);
   }
   expect(generalScript).toContain('html5-player');
@@ -65,6 +66,7 @@ test('builds self-contained, differently scoped scripts from independent presets
   expect(generalScript).toMatch(/^\/\/ @exclude\s+https:\/\/www.youtube.com\/\*/m);
   expect(youtubeScript).toContain('youtube-player');
   expect(youtubeScript).not.toContain('html5-player');
+  expect(youtubeScript).not.toContain('toolbar-renderer');
   expect(youtubeScript).toMatch(/^\/\/ @match\s+https:\/\/www.youtube.com\/\*/m);
 });
 
@@ -128,41 +130,105 @@ test('settings toggle only the dependent UI, roll back failed writes, and persis
   await expect(page.getByRole('button', { name: 'Save video frame' })).toBeEnabled();
 });
 
-test('YouTube uses semantic native slots, falls back during replacement, and follows the current video', async ({ page }) => {
+test('YouTube keeps native speeds by default and prepends capture in the right controls', async ({ page }) => {
   await mockHost(page, new URL(youtubeUrl).origin);
   await mockThumbnails(page);
   await page.goto(youtubeUrl);
   await page.addScriptTag({ path: youtube });
-  const left = page.locator('.ytp-left-controls [data-frametica-toolbar="native"]');
-  const right = page.locator('.ytp-right-controls [data-frametica-toolbar="native"]');
-  const floating = page.locator('[data-frametica-toolbar="floating"]');
-  await expect(left.getByRole('button', { name: 'Increase speed' })).toBeVisible();
-  await expect(right.getByRole('button', { name: 'Save video frame' })).toBeVisible();
-  await expect(right.locator('xpath=following-sibling::*[1]')).toHaveClass('ytp-fullscreen-button');
-  await expect(floating).toHaveCount(0);
-
-  await page.locator('.ytp-right-controls').evaluate((node) => {
-    window.nativeRight = node.cloneNode(false);
-    window.nativeRight.append(node.querySelector('.ytp-fullscreen-button').cloneNode(true));
-    node.remove();
-  });
-  await expect(floating.getByRole('button', { name: 'Save video frame' })).toBeVisible();
-  await expect(left.getByRole('button', { name: 'Increase speed' })).toBeVisible();
-  await page.locator('.controls').evaluate((node) => node.append(window.nativeRight));
-  await expect(right.getByRole('button', { name: 'Save video frame' })).toBeVisible();
-  await expect(floating).toHaveCount(0);
+  const group = page.locator('.ytp-right-controls-left');
+  const capture = group.getByRole('button', { name: 'Save video frame' });
+  await expect(group.locator(':scope > :first-child')).toHaveAttribute('aria-label', 'Save video frame');
+  await expect(capture).toHaveClass(/\bytp-button\b/);
+  await expect(page.locator('[data-frametica-toolbar]')).toHaveCount(0);
+  await expect(page.locator('.ytp-left-controls button')).toHaveCount(1);
+  await page.getByRole('button', { name: 'YouTube settings' }).click();
+  await page.getByRole('button', { name: 'Playback speed' }).click();
+  const editor = page.getByRole('group', { name: 'Advanced playback speed' });
+  const native = page.getByRole('slider', { name: 'YouTube speed slider' });
+  await expect(native).toBeVisible();
+  await expect(editor).toBeHidden();
+  await page.getByRole('button', { name: 'Advanced Mode' }).click();
+  await expect(editor).toBeVisible();
+  await expect(native).toBeHidden();
+  await editor.getByRole('button', { name: 'Play at 3×', exact: true }).click();
+  await expect(page.locator('video')).toHaveJSProperty('playbackRate', 3);
+  await editor.getByRole('button', { name: 'Native Mode' }).click();
+  await expect(native).toBeVisible();
+  await page.getByRole('button', { name: 'Back to previous menu' }).click();
+  await expect(editor).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Quality' })).toBeVisible();
 
   await navigateYouTube(page, 'BBBBBBBBBBB');
+  await group.evaluate((node) => node.replaceWith(node.cloneNode(true)));
   await page.locator('video').evaluate((old) => {
     window.oldVideo = old;
     old.replaceWith(old.cloneNode(true));
   });
-  await left.getByRole('button', { name: 'Increase speed' }).click();
+  await page.getByRole('button', { name: 'Playback speed' }).click();
+  await expect(native).toBeVisible();
+  await page.getByRole('button', { name: 'Advanced Mode' }).click();
+  await editor.getByRole('button', { name: 'Play at 1.25×', exact: true }).click();
   await expect(page.locator('video')).toHaveJSProperty('playbackRate', 1.25);
-  expect(await page.evaluate(() => window.oldVideo.playbackRate)).toBe(1);
-  await expect(page.getByRole('button', { name: 'Save video frame' })).toHaveCount(1);
+  expect(await page.evaluate(() => window.oldVideo.playbackRate)).toBe(3);
+  await expect(capture).toHaveCount(1);
   await navigateYouTube(page, null);
-  await expect(page.locator('[data-frametica-toolbar]')).toHaveCount(0);
+  await expect(capture).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Frametica tools', exact: true })).toBeHidden();
+});
+
+test('the left tools panel downloads the active YouTube transcript as WebVTT', async ({ page }) => {
+  await mockHost(page, new URL(youtubeUrl).origin);
+  await mockThumbnails(page);
+  await page.goto(youtubeUrl);
+  await page.addScriptTag({ path: youtube });
+  const trigger = page.getByRole('button', { name: 'Frametica tools', exact: true });
+  await expect(trigger).toBeVisible();
+  expect((await trigger.boundingBox()).x).toBeLessThan(20);
+  await expect(page.getByRole('button', { name: 'Download subtitles as VTT' })).toBeHidden();
+  await trigger.click();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: 'Download subtitles as VTT' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('captions-AAAAAAAAAAA.vtt');
+  expect(await readFile(await download.path(), 'utf8')).toContain('WEBVTT\n\n00:00:12.000 --> 00:00:15.000\nFirst &amp; second.');
+  await page.getByRole('button', { name: 'Close Frametica tools' }).press('Escape');
+  await expect(trigger).toBeFocused();
+});
+
+test('advanced default and custom speeds persist, while disabling restores native YouTube', async ({ page }) => {
+  await mockHost(page, new URL(youtubeUrl).origin);
+  await mockThumbnails(page);
+  await page.goto(youtubeUrl);
+  await page.addScriptTag({ path: youtube });
+  await page.getByRole('button', { name: 'YouTube settings' }).click();
+  await page.getByRole('button', { name: 'Playback speed' }).click();
+  await page.getByRole('button', { name: 'Advanced Mode' }).click();
+  const editor = page.getByRole('group', { name: 'Advanced playback speed' });
+  const field = editor.getByRole('spinbutton', { name: 'New playback speed' });
+  await field.fill('1.337');
+  await editor.getByRole('button', { name: 'Add speed' }).click();
+  await editor.getByRole('button', { name: 'Play at 1.337×', exact: true }).click();
+  await expect(page.locator('video')).toHaveJSProperty('playbackRate', 1.337);
+  await editor.getByRole('button', { name: 'Remove 0.75×', exact: true }).click();
+  await expect(editor.getByRole('button', { name: 'Play at 0.75×', exact: true })).toHaveCount(0);
+  await page.evaluate(() => window.frameticaMenus.get('Frametica settings')());
+  await page.getByLabel('Default playback speed panel').selectOption('advanced');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.reload();
+  await page.addScriptTag({ path: youtube });
+  await page.getByRole('button', { name: 'YouTube settings' }).click();
+  await page.getByRole('button', { name: 'Playback speed' }).click();
+  await expect(editor).toBeVisible();
+  await expect(page.getByRole('slider', { name: 'YouTube speed slider' })).toBeHidden();
+  await expect(editor.getByRole('button', { name: 'Play at 1.337×', exact: true })).toBeVisible();
+  await expect(editor.getByRole('button', { name: 'Play at 0.75×', exact: true })).toHaveCount(0);
+  await page.evaluate(() => window.frameticaMenus.get('Frametica settings')());
+  await page.getByLabel('Playback speed controls').uncheck();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(editor).toHaveCount(0);
+  await expect(page.getByRole('slider', { name: 'YouTube speed slider' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Advanced Mode' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Save video frame' })).toBeVisible();
 });
 
 test('YouTube opens and copies only the current video thumbnail after a slow previous lookup', async ({ page }) => {
@@ -187,6 +253,7 @@ test('YouTube opens and copies only the current video thumbnail after a slow pre
   await page.addScriptTag({ path: youtube });
   await started;
   await navigateYouTube(page, 'BBBBBBBBBBB');
+  await page.getByRole('button', { name: 'Frametica tools', exact: true }).click();
   const open = page.getByRole('button', { name: 'Open video thumbnail' });
   await expect(open).toBeEnabled();
   releasePrevious();

@@ -45,7 +45,7 @@ export async function runUserscript(preset: Preset) {
         if (typeof GM_setValue === 'function') GM_setValue(key, value);
         else localStorage.setItem(key, JSON.stringify(value));
       },
-    }, preset.features, preset.speedStep, (flags) => runtime?.setEnabled(flags));
+    }, preset.features, preset.speedStep, (flags) => runtime?.setEnabled(flags), preset.showSpeedPanelSetting);
     runtime = startRuntime([menuPlugin(), settings.plugin, ...preset.plugins], settings.initiallyDisabled);
   } catch (error) {
     document.documentElement.removeAttribute(owner);

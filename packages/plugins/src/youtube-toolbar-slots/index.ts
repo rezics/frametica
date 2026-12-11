@@ -1,29 +1,37 @@
-import { toolbar } from '@frametica/contracts';
-import type { ToolbarSlot } from '@frametica/contracts';
-import { definePlugin } from '@frametica/core';
+import type { Player } from '@frametica/contracts';
+import { capability, definePlugin } from '@frametica/core';
 
-function nativeSlot(root: HTMLElement, side: 'left' | 'right'): ToolbarSlot | undefined {
-  const container = root.querySelector<HTMLElement>(`.ytp-${side}-controls`);
-  if (!container?.getClientRects().length || container.closest('[hidden]')) return undefined;
-  const anchor = container.querySelector<HTMLElement>(':scope > .ytp-fullscreen-button') ?? undefined;
-  return {
-    id: side,
-    roles: side === 'left' ? ['playback'] : ['capture', 'utility'],
-    layout: { edge: 'bottom', orientation: 'horizontal', align: side === 'left' ? 'start' : 'end' },
-    container,
-    before: anchor,
-    anchor: anchor ? 'fullscreen' : undefined,
-  };
-}
+export const youtubeControls = capability<{
+  captureGroup(player: Player): HTMLElement | undefined;
+  settings(player: Player): HTMLElement | undefined;
+  speedPane(player: Player): HTMLElement | undefined;
+}>('youtube.controls');
 
 export const youtubeToolbarSlots = definePlugin({
   id: 'youtube-toolbar-slots',
-  requires: [toolbar],
+  provides: [youtubeControls],
   activate(ctx) {
-    ctx.onDispose(ctx.get(toolbar).addSurfaceProvider(({ root }) => [{
-      id: 'youtube-controls',
-      kind: 'native',
-      slots: [nativeSlot(root, 'left'), nativeSlot(root, 'right')].filter((slot) => slot !== undefined),
-    }]));
+    const settings = (player: Player) => player.root.querySelector<HTMLElement>('.ytp-settings-menu') ?? undefined;
+    ctx.provide(youtubeControls, {
+      captureGroup(player) {
+        const right = player.root.querySelector<HTMLElement>('.ytp-right-controls');
+        return right?.querySelector<HTMLElement>(':scope > .ytp-right-controls-left') ?? right ?? undefined;
+      },
+      settings,
+      speedPane(player) {
+        const menu = settings(player);
+        if (!menu?.getClientRects().length) return undefined;
+        const modern = menu.querySelector<HTMLElement>('.ytp-variable-speed-panel-content');
+        if (modern?.closest('.ytp-panel')?.getClientRects().length) return modern;
+        // Older players use a radio list. Identify speed options independently of the page language.
+        return [...menu.querySelectorAll<HTMLElement>('.ytp-panel-menu')].find((pane) =>
+          pane.parentElement?.querySelector('.ytp-panel-back-button') &&
+          (pane.hasAttribute('data-frametica-native-speed') || pane.getClientRects().length) &&
+          [...pane.querySelectorAll('[role="menuitemradio"] .ytp-menuitem-label')].filter((item) =>
+            /^\d+[.,]\d+\s*[x×]?$/i.test(item.textContent?.trim() ?? ''),
+          ).length >= 3,
+        );
+      },
+    });
   },
 });

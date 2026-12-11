@@ -56,6 +56,7 @@ export interface ToolbarAction {
   readonly id: string;
   readonly label: string;
   readonly text?: string;
+  icon?(): SVGSVGElement;
   enabled?(player: Player): boolean;
   run(player: Player): void | string | Promise<void | string>;
 }
@@ -85,10 +86,17 @@ export interface ToolbarRegistry {
 
 export const toolbar = capability<ToolbarRegistry>('toolbar');
 
-export const speedCommand = capability<(playerId: string, operation: 'up' | 'down' | 'reset') => number>(
+export const speedLimits = { min: 0.25, max: 4 } as const;
+export const speedCommand = capability<(playerId: string, operation: 'up' | 'down' | 'reset' | number) => number>(
   'playback.speed',
 );
 export const captureCommand = capability<(playerId: string) => Promise<Blob>>('capture.frame');
+export const speedPresets = capability<{
+  list(): readonly number[];
+  add(rate: number): Promise<void>;
+  remove(rate: number): Promise<void>;
+  watch(listener: () => void): Dispose;
+}>('playback.speed-presets');
 
 export interface ThumbnailProvider {
   resolve(mediaId: string, signal: AbortSignal): Promise<URL | undefined>;
@@ -110,13 +118,17 @@ export interface FeatureOption {
 
 export interface Preferences {
   readonly speedStep: number;
+  readonly speedPanel: 'native' | 'advanced';
+  readonly speedPresets: readonly number[];
   readonly enabled: Readonly<Record<string, boolean>>;
 }
 
 export interface PreferencesService {
   readonly features: readonly FeatureOption[];
+  readonly showSpeedPanelSetting: boolean;
   get(): Preferences;
-  update(preferences: Preferences): Promise<void>;
+  update(preferences: Partial<Preferences> | ((current: Preferences) => Partial<Preferences>)): Promise<void>;
+  watch(listener: () => void): Dispose;
 }
 
 export const preferences = capability<PreferencesService>('preferences');
@@ -126,3 +138,27 @@ export interface UserMenu {
 }
 
 export const userMenu = capability<UserMenu>('user-menu');
+
+export const openSettings = capability<() => void>('settings.open');
+
+export interface ToolWidget {
+  readonly id: string;
+  mount(container: HTMLElement, signal: AbortSignal): void;
+}
+
+export const toolsPanel = capability<{ add(widget: ToolWidget): Dispose }>('tools-panel');
+
+export interface CaptionCue {
+  readonly startMs: number;
+  readonly endMs?: number;
+  readonly text: string;
+}
+
+export const captionProvider = capability<{
+  read(player: Player, signal: AbortSignal): Promise<readonly CaptionCue[]>;
+}>('caption-provider');
+
+export const exportCaptions = capability<(playerId: string, signal: AbortSignal) => Promise<{
+  blob: Blob;
+  filename: string;
+}>>('captions.export');

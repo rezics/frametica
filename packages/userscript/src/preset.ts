@@ -9,6 +9,7 @@ export interface Preset {
   readonly plugins: readonly Plugin[];
   readonly features: readonly FeatureOption[];
   readonly speedStep: number;
+  readonly showSpeedPanelSetting?: boolean;
 }
 
 export function definePreset(preset: Preset): Preset {

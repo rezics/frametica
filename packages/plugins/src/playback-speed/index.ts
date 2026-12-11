@@ -1,4 +1,4 @@
-import { players, preferences, requirePlayer, speedCommand } from '@frametica/contracts';
+import { players, preferences, requirePlayer, speedCommand, speedLimits } from '@frametica/contracts';
 import { definePlugin } from '@frametica/core';
 
 export const playbackSpeed = definePlugin({
@@ -10,10 +10,14 @@ export const playbackSpeed = definePlugin({
     const settings = ctx.get(preferences);
     ctx.provide(speedCommand, (id, operation) => {
       const player = requirePlayer(service, id);
-      if (operation === 'reset') return player.setRate(1);
       const step = settings.get().speedStep;
-      const requested = player.rate + (operation === 'up' ? step : -step);
-      const rate = Math.max(0.25, Math.min(4, Math.round(requested * 100) / 100));
+      const requested = typeof operation === 'number' ? operation : operation === 'reset' ? 1
+        : player.rate + (operation === 'up' ? step : -step);
+      if (!Number.isFinite(requested) || (typeof operation === 'number' && requested <= 0)) {
+        throw new Error('Enter a playback speed greater than zero.');
+      }
+      const rate = typeof operation === 'number' || operation === 'reset' ? requested
+        : Math.max(speedLimits.min, Math.min(speedLimits.max, Math.round(requested * 100) / 100));
       try {
         return player.setRate(rate);
       } catch {

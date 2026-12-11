@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const { version, license } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+const iconLicense = await readFile(new URL('../licenses/lucide.txt', import.meta.url), 'utf8');
 const upstream = 'https://github.com/rezics/frametica';
 const source = process.env.FRAMETICA_SOURCE_URL || `${upstream}/tree/v${version}`;
 if (!/^https:\/\/[^\s]+$/.test(source)) throw new Error('FRAMETICA_SOURCE_URL must be an HTTPS URL');
@@ -49,6 +50,7 @@ for (const [id, output] of selected) {
     '// ==/UserScript==',
     `// SPDX-License-Identifier: ${license}`,
     `// Corresponding source: ${source}`,
+    `/*! Lucide 0.545.0\n${iconLicense.trimEnd()}\n*/`,
   ].join('\n');
   await build({
     absWorkingDir: root,

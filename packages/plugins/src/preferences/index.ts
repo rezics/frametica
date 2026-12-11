@@ -1,6 +1,8 @@
 import { preferences } from '@frametica/contracts';
 import type { FeatureOption, Preferences } from '@frametica/contracts';
-import { definePlugin } from '@frametica/core';
+import { definePlugin, notifications } from '@frametica/core';
+
+const initialSpeeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
 
 export interface PreferencesStorage {
   read(): Promise<unknown>;
@@ -16,13 +18,18 @@ export async function createPreferences(
   features: readonly FeatureOption[],
   defaultStep: number,
   apply: (enabled: Preferences['enabled']) => void,
+  showSpeedPanelSetting = false,
 ) {
   function normalize(value: unknown): Preferences {
-    const { enabled, speedStep } = record(value);
+    const { enabled, speedStep, speedPanel, speedPresets } = record(value);
     const flags = record(enabled);
+    const saved = Array.isArray(speedPresets) ? speedPresets.filter((item): item is number =>
+      typeof item === 'number' && Number.isFinite(item) && item > 0) : initialSpeeds;
     return Object.freeze({
       speedStep: typeof speedStep === 'number' && Number.isFinite(speedStep) && speedStep >= 0.05 && speedStep <= 1
         ? Math.round(speedStep * 100) / 100 : defaultStep,
+      speedPanel: speedPanel === 'advanced' ? 'advanced' : 'native',
+      speedPresets: Object.freeze([...new Set(saved)].sort((first, second) => first - second)),
       enabled: Object.freeze(Object.fromEntries(features.map(({ id, defaultEnabled }) => [
         id, typeof flags[id] === 'boolean' ? flags[id] : defaultEnabled,
       ]))),
@@ -36,6 +43,7 @@ export async function createPreferences(
   }
   let current = normalize(stored);
   let pending = Promise.resolve();
+  const changed = notifications();
 
   return {
     initiallyDisabled: Object.entries(current.enabled).filter(([, enabled]) => !enabled).map(([id]) => id),
@@ -45,21 +53,23 @@ export async function createPreferences(
       activate(ctx) {
         ctx.provide(preferences, {
           features,
+          showSpeedPanelSetting,
           get: () => current,
+          watch: changed.watch,
           update(value) {
-            const next = normalize(value);
             const update = pending.then(async () => {
               if (ctx.signal.aborted) throw new Error('Settings are no longer active.');
               const previous = current;
+              const next = normalize({ ...current, ...(typeof value === 'function' ? value(current) : value) });
               apply(next.enabled);
-              current = next;
               try {
                 await storage.write(next);
               } catch {
-                current = previous;
                 if (!ctx.signal.aborted) apply(previous.enabled);
                 throw new Error('Could not save settings.');
               }
+              current = next;
+              changed.emit();
             });
             pending = update.catch(() => {});
             return update;

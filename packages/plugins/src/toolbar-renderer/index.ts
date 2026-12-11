@@ -18,6 +18,7 @@ const styles = `
   .group + .group { border-inline-start: 1px solid #ffffff40; padding-inline-start: 4px; }
   button, output { box-sizing: border-box; font: inherit; color: inherit; min-width: 24px; white-space: nowrap; }
   button { border: 0; border-radius: 5px; padding: 5px; background: transparent; cursor: pointer; }
+  button svg { display: block; }
   button:hover:not(:disabled) { background: #ffffff25; }
   button:focus-visible { outline: 2px solid #a8c7fa; outline-offset: -1px; }
   button:disabled { opacity: .45; cursor: default; }
@@ -72,7 +73,8 @@ function createMount(placement: Placement, service: PlayerService) {
           if (output.textContent !== value) output.textContent = value;
         };
       }
-      const button = element('button', control.text ?? control.label);
+      const button = element('button', control.text ?? (control.icon ? '' : control.label));
+      if (control.icon) button.prepend(control.icon());
       button.type = 'button';
       button.title = control.label;
       button.setAttribute('aria-label', control.label);
