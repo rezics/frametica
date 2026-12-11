@@ -110,7 +110,7 @@ export function startRuntime(plugins: readonly Plugin[], initiallyDisabled: Iter
       try {
         dispose();
       } catch (cleanupError) {
-        throw new AggregateError([error, cleanupError], `Could not activate ${plugin.id}`);
+        throw new AggregateError([error, cleanupError], `Could not activate ${plugin.id}`, { cause: cleanupError });
       }
       throw error;
     }
@@ -158,7 +158,7 @@ export function startRuntime(plugins: readonly Plugin[], initiallyDisabled: Iter
     try {
       dispose();
     } catch (cleanupError) {
-      throw new AggregateError([error, cleanupError], 'Could not start Frametica');
+      throw new AggregateError([error, cleanupError], 'Could not start Frametica', { cause: cleanupError });
     }
     throw error;
   }
@@ -182,7 +182,7 @@ export function startRuntime(plugins: readonly Plugin[], initiallyDisabled: Iter
         try {
           reconcile();
         } catch (rollbackError) {
-          throw new AggregateError([error, rollbackError], 'Could not restore plugin configuration');
+          throw new AggregateError([error, rollbackError], 'Could not restore plugin configuration', { cause: rollbackError });
         }
         throw error;
       }

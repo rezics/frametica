@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test as base } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
@@ -8,6 +8,18 @@ const fixture = fileURLToPath(new URL('./fixtures/player.html', import.meta.url)
 const movie = fileURLToPath(new URL('./fixtures/test-video.webm', import.meta.url));
 const generic = fileURLToPath(new URL('../dist/frametica.user.js', import.meta.url));
 const youtube = fileURLToPath(new URL('../dist/frametica.youtube.user.js', import.meta.url));
+
+const test = base.extend({
+  checkRuntimeErrors: [async ({ page }, use) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('console', (message) => {
+      if (message.type() === 'error' && message.text().includes('[Frametica]')) errors.push(message.text());
+    });
+    await use();
+    expect(errors).toEqual([]);
+  }, { auto: true }],
+});
 
 async function mockHost(page, origin) {
   await page.route(`${origin}/**`, (route) => {
@@ -176,14 +188,14 @@ test('YouTube keeps native speeds by default and prepends capture in the right c
   await expect(page.getByRole('button', { name: 'Frametica tools', exact: true })).toBeHidden();
 });
 
-test('the left tools panel downloads the active YouTube transcript as WebVTT', async ({ page }) => {
+test('the right tools panel downloads the active YouTube transcript as WebVTT', async ({ page }) => {
   await mockHost(page, new URL(youtubeUrl).origin);
   await mockThumbnails(page);
   await page.goto(youtubeUrl);
   await page.addScriptTag({ path: youtube });
   const trigger = page.getByRole('button', { name: 'Frametica tools', exact: true });
   await expect(trigger).toBeVisible();
-  expect((await trigger.boundingBox()).x).toBeLessThan(20);
+  expect((await trigger.boundingBox()).x).toBeGreaterThan(page.viewportSize().width - 40);
   await expect(page.getByRole('button', { name: 'Download subtitles as VTT' })).toBeHidden();
   await trigger.click();
   const [download] = await Promise.all([
@@ -193,6 +205,68 @@ test('the left tools panel downloads the active YouTube transcript as WebVTT', a
   expect(await readFile(await download.path(), 'utf8')).toContain('WEBVTT\n\n00:00:12.000 --> 00:00:15.000\nFirst &amp; second.');
   await page.getByRole('button', { name: 'Close Frametica tools' }).press('Escape');
   await expect(trigger).toBeFocused();
+});
+
+test('the right tools launcher slides out only in normal mode, including through fullscreen transitions', async ({ page }) => {
+  await mockHost(page, new URL(youtubeUrl).origin);
+  await mockThumbnails(page);
+  await page.goto(youtubeUrl);
+  await page.addScriptTag({ path: youtube });
+  const dock = page.locator('[data-frametica-tools]');
+  const launcher = page.getByRole('button', { name: 'Frametica tools', exact: true });
+  const player = page.locator('#movie_player');
+  const { width, height } = page.viewportSize();
+  await expect(launcher).toBeVisible();
+  await expect.poll(async () => (await launcher.boundingBox()).x).toBeCloseTo(width - 20);
+  await page.mouse.move(width - 3, height / 2);
+  await expect.poll(async () => (await launcher.boundingBox()).x).toBeCloseTo(width - 40);
+  await page.mouse.move(width - 100, height / 2);
+  await expect.poll(async () => (await launcher.boundingBox()).x).toBeCloseTo(width - 20);
+  await launcher.click();
+  const panel = page.getByRole('region', { name: 'Frametica tools' });
+  await expect(panel).toBeVisible();
+  const panelRect = await panel.boundingBox();
+  expect(panelRect.x + panelRect.width).toBeLessThan((await launcher.boundingBox()).x);
+
+  const theater = player.getByRole('button', { name: 'Theater mode' });
+  await theater.click();
+  await expect(dock).toHaveCount(0);
+  await theater.click();
+  await expect(launcher).toBeVisible();
+  await expect(panel).toBeHidden();
+
+  await player.getByRole('button', { name: 'Full screen', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement?.id)).toBe('movie_player');
+  await expect(dock).toHaveCount(0);
+  await page.evaluate(() => document.exitFullscreen());
+  await expect(launcher).toBeVisible();
+
+  await page.evaluate(() => {
+    const videoPlayer = document.querySelector('#movie_player');
+    window.frameticaResizeWidths = [];
+    window.addEventListener('resize', () => window.frameticaResizeWidths.push(videoPlayer.clientWidth));
+  });
+
+  const web = player.getByRole('button', { name: 'Web fullscreen', exact: true });
+  expect(await web.evaluate((node) => node.nextElementSibling.className)).toBe('ytp-fullscreen-button');
+  await web.click();
+  await expect(dock).toHaveCount(0);
+  await expect(player.getByRole('button', { name: 'Exit web fullscreen' })).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
+  expect(await player.boundingBox()).toEqual({ x: 0, y: 0, width, height });
+  expect(await page.evaluate(() => window.frameticaResizeWidths.at(-1))).toBe(width);
+  await page.keyboard.press('Escape');
+  await expect(launcher).toBeVisible();
+  expect((await player.boundingBox()).width).toBe(480);
+  expect(await page.evaluate(() => window.frameticaResizeWidths.at(-1))).toBe(480);
+
+  await theater.click();
+  await web.click();
+  await expect(player.getByRole('button', { name: 'Exit web fullscreen' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dock).toHaveCount(0);
+  await theater.click();
+  await expect(launcher).toBeVisible();
 });
 
 test('advanced default and custom speeds persist, while disabling restores native YouTube', async ({ page }) => {

@@ -5,7 +5,7 @@ Frametica is a local browser toolkit for changing video playback speed, saving a
 | Preset | Built script | Where it runs |
 | --- | --- | --- |
 | `default` | `dist/frametica.user.js` | Top-level HTTP(S) pages with an HTML5 video. Uses the floating toolbar. |
-| `youtube` | `dist/frametica.youtube.user.js` | Desktop YouTube watch pages. Enhances YouTube's Playback speed submenu and adds a camera button at the left edge of its bottom-right controls. The left-side tools button opens covers, subtitle downloads, and settings. |
+| `youtube` | `dist/frametica.youtube.user.js` | Desktop YouTube watch pages. Enhances YouTube's Playback speed submenu and adds a camera button at the left edge of its bottom-right controls. The right-edge tools button opens covers, subtitle downloads, and settings. |
 
 To use both scripts together, the default preset excludes `https://www.youtube.com/*`. Each preset has its own settings, also available via the **Frametica settings** userscript menu. The generic toolbar starts with a `0.25×` speed step. Frame capture is available when the browser allows reading the current frame.
 
@@ -13,9 +13,11 @@ On YouTube, **Settings → Playback speed** opens the native speed controls by d
 
 The subtitle widget exports the active YouTube transcript as WebVTT. It uses the language selected in YouTube's transcript panel and estimates cue end times from adjacent starts when the transcript supplies only start times. Videos with a usable YouTube transcript support this export. [YouTube transcript help](https://support.google.com/youtube/answer/15930243)
 
+In normal view, the right-edge tools button peeks out and slides into view when hovered or focused. The tools are hidden in theater mode, YouTube fullscreen, and Frametica web fullscreen. **Web fullscreen** sits next to the native fullscreen control and fills the current browser viewport. Select it again or press **Esc** to return to the previous layout.
+
 ## Build and install
 
-Use Node.js 22 or later and the pnpm version pinned in `package.json`.
+Use Node.js 22.13 or later and the pnpm version pinned in `package.json`.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -25,12 +27,12 @@ pnpm build
 Import the file for your preset into Tampermonkey, or serve `dist/` locally and open the `.user.js` URL in the userscript manager. To build one preset, run `pnpm build --preset default` or `pnpm build --preset youtube`.
 
 ```sh
-pnpm typecheck
+pnpm check
 pnpm exec playwright install chromium
 pnpm test
 ```
 
-The tests run both built scripts against video fixtures. They exercise settings persistence, native speed replacement and restoration, native camera placement, frame and subtitle export, and thumbnail changes during navigation. Set `FRAMETICA_BROWSER_CHANNEL=chrome` to use an installed Chrome instead of Playwright's Chromium.
+`pnpm check` runs ESLint and TypeScript. The browser tests check for uncaught exceptions and Frametica error logs while exercising video fixtures, including the tool launcher's hover and display modes. Set `FRAMETICA_BROWSER_CHANNEL=chrome` to use an installed Chrome instead of Playwright's Chromium.
 
 ## Plugins and presets
 

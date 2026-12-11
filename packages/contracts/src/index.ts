@@ -18,6 +18,17 @@ export interface PlayerService {
 
 export const players = capability<PlayerService>('players');
 
+export type PlayerViewMode = 'normal' | 'theater' | 'fullscreen' | 'web-fullscreen';
+
+export interface PlayerView {
+  mode(): PlayerViewMode;
+  watch(listener: () => void): Dispose;
+  setWebFullscreen(active: boolean): void;
+}
+
+export const playerView = capability<PlayerView>('player.view-mode');
+export const toggleWebFullscreen = capability<() => void>('player.toggle-web-fullscreen');
+
 export function requirePlayer(service: PlayerService, id: string): Player {
   const player = service.current();
   if (!player || player.id !== id) throw new Error('The active player changed. Try again.');

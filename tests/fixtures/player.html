@@ -3,6 +3,7 @@
 <meta charset="utf-8">
 <title>Frametica video fixture</title>
 <style>
+  ytd-watch-flexy { display: block; }
   #movie_player { width: 480px; position: relative; background: #202124; color: white; }
   video { width: 100%; display: block; }
   .controls { display: flex; justify-content: space-between; }
@@ -10,13 +11,14 @@
   .ytp-button { border: 0; color: #fff; background: transparent; width: 40px; height: 36px; }
   .ytp-settings-menu { width: 330px; }
 </style>
+<ytd-watch-flexy>
 <main id="movie_player">
   <video class="html5-main-video" src="/test-video.webm" preload="auto" muted></video>
   <div class="controls">
     <div class="ytp-left-controls"><button type="button">Play</button></div>
     <div class="ytp-right-controls">
       <div class="ytp-right-controls-left"><button type="button">CC</button><button type="button" class="ytp-settings-button" aria-label="YouTube settings">⚙</button></div>
-      <div class="ytp-right-controls-right"><button type="button" class="ytp-fullscreen-button">Full screen</button></div>
+      <div class="ytp-right-controls-right"><button type="button" class="ytp-size-button">Theater mode</button><button type="button" class="ytp-fullscreen-button">Full screen</button></div>
     </div>
   </div>
   <div class="ytp-settings-menu" hidden>
@@ -32,6 +34,7 @@
   <transcript-segment-view-model><div class="ytwTranscriptSegmentViewModelTimestamp">0:12</div><span role="text">First &amp; second.</span></transcript-segment-view-model>
   <transcript-segment-view-model><div class="ytwTranscriptSegmentViewModelTimestamp">0:15</div><span role="text">Third line.</span></transcript-segment-view-model>
 </ytd-engagement-panel-section-list-renderer>
+</ytd-watch-flexy>
 <script>
   const gear = document.querySelector('.ytp-settings-button');
   const popup = document.querySelector('.ytp-settings-menu');
@@ -41,6 +44,13 @@
   function showSpeed(on) { general.hidden = on; speed.hidden = !on; }
   document.querySelector('#show-speed').addEventListener('click', () => showSpeed(true));
   document.querySelector('.ytp-panel-back-button').addEventListener('click', () => showSpeed(false));
+  document.querySelector('.ytp-size-button').addEventListener('click', () => {
+    document.querySelector('ytd-watch-flexy').toggleAttribute('theater');
+  });
+  document.querySelector('.ytp-fullscreen-button').addEventListener('click', () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void document.querySelector('#movie_player').requestFullscreen();
+  });
   document.querySelector('#transcript').addEventListener('click', () => {
     const panel = document.querySelector('[target-id="PAmodern_transcript_view"]');
     panel.hidden = false;

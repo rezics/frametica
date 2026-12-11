@@ -1,20 +1,25 @@
-import { players, toolsPanel } from '@frametica/contracts';
+import { players, playerView, toolsPanel } from '@frametica/contracts';
 import { definePlugin } from '@frametica/core';
 import { element } from '../shared/dom';
 import { icon } from '../shared/icons';
 
 const styles = `
-  :host { all: initial; position: fixed; inset-inline-start: 8px; inset-block-start: 50%; transform: translateY(-50%);
+  :host { all: initial; position: fixed; right: 0; top: 50%; width: 40px; height: 40px; transform: translateY(-50%);
     z-index: 9999; color-scheme: light dark; font: 500 13px/1.4 system-ui, sans-serif; color: var(--yt-spec-text-primary, CanvasText); }
-  :host([hidden]), [hidden] { display: none !important; }
+  :host(:not([data-open])) { overflow: clip; pointer-events: none; }
+  [hidden] { display: none !important; }
   button { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     border: 1px solid var(--yt-spec-10-percent-layer, #8885); border-radius: 20px; padding: 6px 10px;
     color: inherit; background: var(--yt-spec-badge-chip-background, Canvas); cursor: pointer; font: inherit; }
   button:hover:not(:disabled) { background: var(--yt-spec-touch-response, #8884); }
   button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
   button:disabled { opacity: .55; cursor: default; }
-  #trigger { width: 40px; height: 40px; padding: 0; background: var(--yt-spec-base-background, Canvas); box-shadow: 0 2px 12px #0003; }
-  .panel { position: absolute; top: 50%; inset-inline-start: 48px; transform: translateY(-50%); box-sizing: border-box;
+  #trigger { position: absolute; right: 0; width: 40px; height: 40px; padding: 0; pointer-events: auto;
+    transform: translateX(50%); transition: transform 150ms ease-out; background: var(--yt-spec-base-background, Canvas); }
+  :host(:hover) #trigger, :host(:focus-within) #trigger, :host([data-open]) #trigger { transform: translateX(0); }
+  #trigger > svg { transform: scaleX(-1); }
+  @media (prefers-reduced-motion: reduce) { #trigger { transition: none; } }
+  .panel { position: absolute; top: 50%; right: 48px; transform: translateY(-50%); box-sizing: border-box;
     width: min(300px, calc(100vw - 68px)); max-height: 80vh; overflow: auto; border-radius: 14px;
     background: var(--yt-spec-base-background, Canvas); border: 1px solid var(--yt-spec-10-percent-layer, #8885);
     box-shadow: 0 10px 24px #0004; padding: 12px; }
@@ -32,13 +37,13 @@ const styles = `
 
 export const floatingTools = definePlugin({
   id: 'floating-tools',
-  requires: [players],
+  requires: [players, playerView],
   provides: [toolsPanel],
   activate(ctx) {
     const service = ctx.get(players);
+    const view = ctx.get(playerView);
     const host = element('div');
     host.dataset.frameticaTools = '';
-    host.hidden = true;
     const root = host.attachShadow({ mode: 'open' });
     const trigger = element('button');
     trigger.id = 'trigger';
@@ -65,6 +70,7 @@ export const floatingTools = definePlugin({
 
     function show(open: boolean, restoreFocus = false) {
       panel.hidden = !open;
+      host.toggleAttribute('data-open', open);
       trigger.setAttribute('aria-expanded', String(open));
       if (open) close.focus({ preventScroll: true });
       else if (restoreFocus) trigger.focus({ preventScroll: true });
@@ -72,13 +78,14 @@ export const floatingTools = definePlugin({
 
     show(false);
     function refresh() {
-      const player = service.current();
-      const fullscreen = document.fullscreenElement;
-      const container = player && fullscreen instanceof HTMLElement && fullscreen.contains(player.root)
-        ? fullscreen : document.body;
-      if (host.parentElement !== container) container.append(host);
-      host.hidden = !player;
-      if (!player) show(false);
+      if (!service.current() || view.mode() !== 'normal') {
+        if (host.isConnected) {
+          show(false);
+          host.remove();
+        }
+        return;
+      }
+      if (!host.isConnected) document.body.append(host);
     }
 
     const registrations = new Map<string, () => void>();
@@ -113,7 +120,7 @@ export const floatingTools = definePlugin({
     document.addEventListener('pointerdown', (event) => {
       if (!panel.hidden && !event.composedPath().includes(host)) show(false);
     }, { signal: ctx.signal, capture: true });
-    document.addEventListener('fullscreenchange', refresh, { signal: ctx.signal });
+    ctx.onDispose(view.watch(refresh));
     ctx.onDispose(service.watch(refresh));
     ctx.onDispose(() => { for (const remove of registrations.values()) remove(); host.remove(); });
     refresh();

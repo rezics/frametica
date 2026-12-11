@@ -10,13 +10,17 @@ export function onNextFrame(callback: () => void, signal: AbortSignal) {
   };
 }
 
-export function observeDocument(callback: () => void, signal: AbortSignal) {
+export function observeDocument(
+  callback: () => void,
+  signal: AbortSignal,
+  attributes = ['class', 'hidden', 'src', 'style'],
+) {
   const observer = new MutationObserver(callback);
   observer.observe(document.documentElement, {
     subtree: true,
     childList: true,
     attributes: true,
-    attributeFilter: ['class', 'hidden', 'src', 'style'],
+    attributeFilter: attributes,
   });
   signal.addEventListener('abort', () => observer.disconnect(), { once: true });
 }

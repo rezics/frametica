@@ -3,6 +3,7 @@ import { capability, definePlugin } from '@frametica/core';
 
 export const youtubeControls = capability<{
   captureGroup(player: Player): HTMLElement | undefined;
+  fullscreenAnchor(player: Player): HTMLElement | undefined;
   settings(player: Player): HTMLElement | undefined;
   speedPane(player: Player): HTMLElement | undefined;
 }>('youtube.controls');
@@ -17,6 +18,7 @@ export const youtubeToolbarSlots = definePlugin({
         const right = player.root.querySelector<HTMLElement>('.ytp-right-controls');
         return right?.querySelector<HTMLElement>(':scope > .ytp-right-controls-left') ?? right ?? undefined;
       },
+      fullscreenAnchor: (player) => player.root.querySelector<HTMLElement>('.ytp-right-controls .ytp-fullscreen-button') ?? undefined,
       settings,
       speedPane(player) {
         const menu = settings(player);
