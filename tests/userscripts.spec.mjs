@@ -8,6 +8,7 @@ const fixture = fileURLToPath(new URL('./fixtures/player.html', import.meta.url)
 const movie = fileURLToPath(new URL('./fixtures/test-video.webm', import.meta.url));
 const generic = fileURLToPath(new URL('../dist/frametica.user.js', import.meta.url));
 const youtube = fileURLToPath(new URL('../dist/frametica.youtube.user.js', import.meta.url));
+const bilibili = fileURLToPath(new URL('../dist/frametica.bilibili.user.js', import.meta.url));
 const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 
 const test = base.extend({
@@ -73,8 +74,10 @@ async function navigateYouTube(page, id) {
 }
 
 test('builds self-contained, differently scoped scripts from independent presets', async () => {
-  const [generalScript, youtubeScript] = await Promise.all([readFile(generic, 'utf8'), readFile(youtube, 'utf8')]);
-  for (const script of [generalScript, youtubeScript]) {
+  const [generalScript, youtubeScript, bilibiliScript] = await Promise.all(
+    [generic, youtube, bilibili].map((file) => readFile(file, 'utf8')),
+  );
+  for (const script of [generalScript, youtubeScript, bilibiliScript]) {
     expect(script.startsWith('// ==UserScript==\n')).toBeTruthy();
     expect(script).toContain('SPDX-License-Identifier: AGPL-3.0-only');
     expect(script).toContain('Lucide 0.545.0');
@@ -82,6 +85,17 @@ test('builds self-contained, differently scoped scripts from independent presets
     expect(script).not.toMatch(/^\/\/ @require\b/m);
   }
   expect(generalScript).toContain('html5-player');
+  expect(generalScript).toContain('html5-web-fullscreen');
+  expect(bilibiliScript).toContain('bilibili-player');
+  expect(bilibiliScript).toContain('bilibili-danmaku');
+  expect(bilibiliScript).toContain('@connect      api.bilibili.com');
+  for (const script of [generalScript, youtubeScript]) expect(script).not.toContain('bilibili-danmaku');
+  for (const script of [bilibiliScript, youtubeScript]) expect(script).not.toContain('html5-web-fullscreen');
+  for (const host of ['www', 't', 'space', 'live']) {
+    const match = `https://${host}.bilibili.com/*`;
+    expect(generalScript).toContain('// @exclude      ' + match);
+    expect(bilibiliScript).toContain('// @match        ' + match);
+  }
   expect(generalScript).not.toContain('youtube-player');
   expect(generalScript).not.toContain('@grant        GM_download');
   expect(youtubeScript).toContain('@grant        GM_download');
@@ -90,6 +104,31 @@ test('builds self-contained, differently scoped scripts from independent presets
   expect(youtubeScript).not.toContain('html5-player');
   expect(youtubeScript).not.toContain('toolbar-renderer');
   expect(youtubeScript).toMatch(/^\/\/ @match\s+https:\/\/www.youtube.com\/\*/m);
+});
+
+test('discovered native plugin owns fullscreen state and cleans up on disable', async ({ page }) => {
+  await mockHost(page, new URL(genericUrl).origin);
+  await page.goto(genericUrl);
+  await page.evaluate(() =>
+    window.GM_setValue('frametica:default:settings:v1', { enabled: { 'html5-web-fullscreen': true } }),
+  );
+  await page.addScriptTag({ path: generic });
+  const expanded = page.locator('video[data-frametica-expanded]');
+  await expect(page.locator('[data-frametica-toolbar]')).toBeVisible();
+  await page.keyboard.press('w');
+  await expect(expanded).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(expanded).toHaveCount(0);
+  await page.keyboard.press('w');
+  await expect(expanded).toBeVisible();
+  await page.evaluate(() => window.frameticaMenus.get('Frametica settings')());
+  const dialog = page.getByRole('dialog', { name: 'Frametica settings' });
+  await dialog.getByRole('button', { name: 'Web fullscreen', exact: true }).click();
+  await dialog.getByRole('switch', { name: 'Web fullscreen' }).click();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(expanded).toHaveCount(0);
+  await page.keyboard.press('w');
+  await expect(expanded).toHaveCount(0);
 });
 
 test('generic build adjusts playback, exports a PNG, and reports unreadable frames', async ({ page }) => {

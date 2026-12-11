@@ -1,4 +1,3 @@
-import { bilibiliEnhancements } from '@frametica/plugins/bilibili-enhancements';
 import {
   bilibiliPlayer,
   bilibiliToolbar,
@@ -52,6 +51,5 @@ export default definePreset({
       plugins: [bilibiliVideoInfo],
       permissions: ['player.read', 'clipboard.write', 'network.bilibili'],
     },
-    ...bilibiliEnhancements,
   ],
 });

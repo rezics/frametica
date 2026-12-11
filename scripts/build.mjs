@@ -1,7 +1,7 @@
 import { build } from 'esbuild';
 import tailwind from '@tailwindcss/postcss';
 import postcss from 'postcss';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -25,6 +25,30 @@ if (args.length && (args.length !== 2 || args[0] !== '--preset' || !Object.hasOw
   throw new Error(`Usage: pnpm build [--preset ${Object.keys(presets).join('|')}]`);
 }
 const selected = args.length ? [presets[args[1]]] : Object.values(presets);
+// Native packages opt in per site at build time. No unused site code is evaluated on other domains.
+const pluginsDir = new URL('../packages/plugins/src/', import.meta.url);
+const packs = [];
+for (const directory of (await readdir(pluginsDir, { withFileTypes: true })).sort((a, b) =>
+  a.name.localeCompare(b.name),
+)) {
+  if (!directory.isDirectory()) continue;
+  const path = new URL(directory.name + '/plugin.json', pluginsDir);
+  const json = await readFile(path, 'utf8').catch((error) => {
+    if (error.code !== 'ENOENT') throw error;
+  });
+  if (json === undefined) continue;
+  const { sites, export: binding } = JSON.parse(json);
+  if (
+    !Array.isArray(sites) ||
+    !sites.length ||
+    !sites.every((site) => Object.hasOwn(presets, site)) ||
+    typeof binding !== 'string' ||
+    !/^\w+$/.test(binding)
+  ) {
+    throw new Error('Invalid plugin manifest: ' + path.pathname);
+  }
+  packs.push({ sites, binding, module: './packages/plugins/src/' + directory.name + '/index' });
+}
 const theme = fileURLToPath(new URL('../packages/ui/src/frametica.css', import.meta.url));
 const sheet = await postcss([tailwind({ base: root, optimize: true })]).process(await readFile(theme, 'utf8'), {
   from: theme,
@@ -48,6 +72,11 @@ const embeddedTheme = {
 
 for (const preset of selected) {
   const { id, file } = preset;
+  const included = packs.filter((pack) => pack.sites.includes(id));
+  const imports = included
+    .map(({ module, binding }, index) => `import { ${binding} as pack${index} } from ${JSON.stringify(module)};`)
+    .join('\n');
+  const extras = included.map((_, index) => '...pack' + index).join(',');
   const entry = `./packages/userscript/src/presets/${id}.ts`;
   const updateUrl = updateBase ? `${updateBase}/${file}` : undefined;
   const header = [
@@ -83,8 +112,11 @@ for (const preset of selected) {
       resolveDir: root,
       sourcefile: `${id}.entry.ts`,
       contents: `import preset from ${JSON.stringify(entry)};
+        ${imports}
+        import { definePreset } from './packages/userscript/src/preset';
         import { runUserscript } from './packages/userscript/src/host';
-        void runUserscript(preset, ${JSON.stringify(version)}).catch((error) => console.error('[Frametica] Could not start', error));`,
+        const edition=definePreset({...preset,features:[...preset.features,${extras}]});
+        void runUserscript(edition, ${JSON.stringify(version)}).catch((error) => console.error('[Frametica] Could not start', error));`,
     },
     bundle: true,
     format: 'iife',
