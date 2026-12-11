@@ -261,12 +261,18 @@ test('About identifies the running script at the bottom of the settings sidebar'
   await expect(dialog).toHaveCount(0);
 });
 
-test('subtitle tools select the live player track, switch tracks and export SRT and TXT', async ({ page }) => {
+test('subtitle tools follow playback in both directions and export its fetched text', async ({ page }) => {
   await mockHost(page, new URL(youtubeUrl).origin);
   await mockThumbnails(page);
   await page.route('https://www.youtube.com/api/timedtext?**', (route) => {
     const language = new URL(route.request().url()).searchParams.get('lang');
+    if (route.request().headers()['x-fixture-player'] !== 'playback') return route.fulfill({ status: 200, body: '' });
     if (language === 'fr') return route.fulfill({ status: 200, body: '' });
+    if (language === 'de')
+      return route.fulfill({
+        contentType: 'text/xml',
+        body: '<timedtext><body><p t="1200" d="2000"><s>Guten Tag</s></p></body></timedtext>',
+      });
     return route.fulfill({
       json: { events: [{ tStartMs: 1200, dDurationMs: 2000, segs: [{ utf8: language === 'es' ? 'Hola' : 'Hello' }] }] },
     });
@@ -274,16 +280,42 @@ test('subtitle tools select the live player track, switch tracks and export SRT 
   await page.goto(youtubeUrl);
   await page.evaluate(() => {
     const player = document.getElementById('movie_player');
-    player.getOption = () => ({ languageCode: 'es' });
+    const captions = [
+      ['en', 'English'],
+      ['es', 'Spanish'],
+      ['de', 'German'],
+      ['fr', 'French'],
+    ];
+    const nativeTracks = captions.map(([languageCode]) => ({ languageCode }));
+    window.playbackLanguage = 'es';
+    window.loadedByPlayer = {};
+    player.getOption = (_module, key) =>
+      key === 'tracklist' ? nativeTracks : { languageCode: window.playbackLanguage };
+    player.setOption = (_module, key, value) => {
+      if (key === 'track') window.playbackLanguage = value.languageCode;
+      const language = window.playbackLanguage;
+      const address = '/api/timedtext?v=AAAAAAAAAAA&lang=' + language;
+      if (language === 'de') {
+        const xhr = new XMLHttpRequest();
+        xhr.open('GET', address);
+        xhr.setRequestHeader('X-Fixture-Player', 'playback');
+        xhr.addEventListener('load', () => {
+          window.loadedByPlayer[language] = xhr.responseText;
+        });
+        xhr.send();
+      } else {
+        void fetch(address, { headers: { 'X-Fixture-Player': 'playback' } })
+          .then((response) => response.text())
+          .then((text) => {
+            window.loadedByPlayer[language] = text;
+          });
+      }
+    };
     player.getPlayerResponse = () => ({
       videoDetails: { videoId: 'AAAAAAAAAAA' },
       captions: {
         playerCaptionsTracklistRenderer: {
-          captionTracks: [
-            ['en', 'English'],
-            ['es', 'Spanish'],
-            ['fr', 'French'],
-          ].map(([languageCode, simpleText]) => ({
+          captionTracks: captions.map(([languageCode, simpleText]) => ({
             languageCode,
             name: { simpleText },
             baseUrl: '/api/timedtext?v=AAAAAAAAAAA&lang=' + languageCode,
@@ -315,7 +347,15 @@ test('subtitle tools select the live player track, switch tracks and export SRT 
   expect(srt.suggestedFilename()).toBe('captions-AAAAAAAAAAA-es.srt');
   expect(await readFile(await srt.path(), 'utf8')).toBe('1\n00:00:01,200 --> 00:00:03,200\nHola\n');
   await select.click();
-  await page.getByRole('option', { name: 'English', exact: true }).click();
+  await page.getByRole('option', { name: 'German', exact: true }).click();
+  await expect(select).toHaveText('German');
+  await expect(tools.getByRole('list', { name: 'Selected subtitle track' })).toContainText('Guten Tag');
+  expect(await page.evaluate(() => window.playbackLanguage)).toBe('de');
+  expect(await page.evaluate(() => window.loadedByPlayer.de)).toContain('<s>Guten Tag</s>');
+  await page.evaluate(() =>
+    document.getElementById('movie_player').setOption('captions', 'track', { languageCode: 'en' }),
+  );
+  await expect(select).toHaveText('English');
   await expect(tools.getByRole('list', { name: 'Selected subtitle track' })).toContainText('Hello');
   await format.click();
   await page.getByRole('option', { name: 'Plain text (.txt)' }).click();
@@ -324,8 +364,12 @@ test('subtitle tools select the live player track, switch tracks and export SRT 
   expect(await readFile(await txt.path(), 'utf8')).toBe('Hello\n');
   await select.click();
   await page.getByRole('option', { name: 'French', exact: true }).click();
-  await expect(tools.getByRole('status')).toContainText('native transcript is still available');
-  await expect(page.getByText('First & second.', { exact: true })).toBeVisible();
+  await expect(select).toHaveText('French');
+  await expect(tools.getByRole('status')).toContainText('subtitle text has not arrived yet', { timeout: 7500 });
+  await expect(save).toBeDisabled();
+  expect(await page.evaluate(() => window.playbackLanguage)).toBe('fr');
+  await expect(select).toHaveText('French');
+  await expect(page.getByText('First & second.', { exact: true })).toBeHidden();
 });
 
 test('closing the dock with X or the launcher immediately tucks the box back in', async ({ page }) => {

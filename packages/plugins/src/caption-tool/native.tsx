@@ -6,20 +6,23 @@ import { Select } from '@frametica/ui/select';
 import { createUiSurface } from '@frametica/ui/surface';
 import { toolsPanel } from '@frametica/ui/tools';
 import { Captions, Check, ChevronDown, Copy, Download } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { captionFile } from '../caption-export';
 import { observeDocument, onNextFrame } from '../shared/dom';
 import { downloadBlob } from '../shared/download';
 import { readCues, youtubeTranscript } from '../youtube-captions';
-import { currentTrack, loadTracks, readTrack } from '../youtube-captions/tracks';
+import { watchPlaybackCaptions } from '../youtube-captions/playback-cues';
+import { choosePlaybackTrack } from '../youtube-captions/playback-selection';
+import { captionsAreOff, currentTrack, loadTracks, reloadPlaybackTrack } from '../youtube-captions/tracks';
 import type { YouTubeCaptionTrack } from '../youtube-captions/tracks';
+import { youtubeControls } from '../youtube-toolbar-slots';
 
 const formats = [
   { label: 'WebVTT (.vtt)', value: 'vtt' },
   { label: 'SubRip (.srt)', value: 'srt' },
   { label: 'Plain text (.txt)', value: 'txt' },
 ] as const;
-const nativeLanguage = { label: 'YouTube transcript', value: 'native' };
+const currentSelection = { label: 'Current selection', value: 'current' };
 const chevron = <ChevronDown size={14} aria-hidden="true" />;
 const check = <Check size={14} aria-hidden="true" />;
 
@@ -46,21 +49,29 @@ function TranscriptTools({
   mediaId,
   portal,
   hideNative,
+  stream,
+  choose,
 }: {
   panel: HTMLElement;
   mediaId: string;
   portal: HTMLElement;
   hideNative: () => (() => void) | undefined;
+  stream: ReturnType<typeof watchPlaybackCaptions>;
+  choose: (track: YouTubeCaptionTrack, tracks: readonly YouTubeCaptionTrack[], signal: AbortSignal) => Promise<boolean>;
 }) {
   const [native, setNative] = useState(() => readCues(panel));
   const [tracks, setTracks] = useState<YouTubeCaptionTrack[]>([]);
-  const [language, setLanguage] = useState('native');
-  const [alternate, setAlternate] = useState<CaptionCue[]>();
+  const [language, setLanguage] = useState(currentSelection.value);
+  const [switching, setSwitching] = useState(false);
+  const [lateTrack, setLateTrack] = useState<string>();
+  const request = useRef<AbortController>(null);
   const [format, setFormat] = useState<CaptionFormat>('vtt');
   const [status, setStatus] = useState('');
-  const loading = language !== 'native' && !alternate;
-  const cues = language === 'native' ? native : (alternate ?? []);
   const track = tracks.find((item) => item.id === language);
+  const alternate = useSyncExternalStore(stream.watch, () => (track ? stream.get(mediaId, track) : undefined));
+  const cues: readonly CaptionCue[] = track ? (alternate ?? []) : native;
+  const loading = !!track && !alternate;
+  const delayed = loading && track.id === lateTrack;
 
   useEffect(() => {
     const observer = new MutationObserver(() => setNative(readCues(panel)));
@@ -74,52 +85,71 @@ function TranscriptTools({
       (items) => {
         if (abort.signal.aborted) return;
         setTracks(items);
-        const selected = currentTrack(items);
-        if (selected) setLanguage((value) => (value === 'native' ? selected.id : value));
+        const selected = !captionsAreOff() && currentTrack(items);
+        if (selected) {
+          setLanguage(selected.id);
+          if (!stream.get(mediaId, selected)) reloadPlaybackTrack();
+        }
       },
       () => {
         /* The visible transcript works without player metadata. */
       },
     );
     return () => abort.abort();
-  }, [mediaId]);
+  }, [mediaId, stream]);
 
   useEffect(() => {
-    if (!track) return;
+    const timer = window.setInterval(() => {
+      if (request.current) return;
+      const actual = captionsAreOff() ? currentSelection.value : currentTrack(tracks)?.id;
+      if (actual && actual !== language) {
+        setLanguage(actual);
+        setStatus('');
+        setLateTrack(undefined);
+      }
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [language, tracks]);
+
+  useEffect(() => {
+    if (track && !alternate && !switching && lateTrack !== track.id) {
+      const timer = window.setTimeout(() => setLateTrack(track.id), 5000);
+      return () => window.clearTimeout(timer);
+    }
+  }, [track, alternate, switching, lateTrack]);
+
+  useEffect(() => () => request.current?.abort(), []);
+
+  useEffect(() => {
+    if (track) return hideNative();
+  }, [hideNative, track, native]);
+
+  const languages = [...(track ? [] : [currentSelection]), ...tracks.map(({ id, label }) => ({ value: id, label }))];
+  async function select(value: string) {
+    const next = tracks.find((item) => item.id === value);
+    if (!next || language === value || request.current) return;
     const abort = new AbortController();
-    void readTrack(track, abort.signal).then(
-      (items) => {
-        if (!abort.signal.aborted) setAlternate(items);
-      },
-      (error: unknown) => {
-        if (abort.signal.aborted) return;
-        setLanguage('native');
-        setStatus(error instanceof Error ? error.message : 'Could not load this subtitle language.');
-      },
-    );
-    return () => abort.abort();
-  }, [track]);
-
-  useEffect(() => {
-    if (alternate) return hideNative();
-  }, [hideNative, alternate]);
-
-  const nativePicker = panel.querySelector<HTMLElement>(
-    'ytd-transcript-footer-renderer button, ytd-transcript-language-menu-renderer button',
-  );
-  const languages = [nativeLanguage, ...tracks.map(({ id, label }) => ({ value: id, label }))];
-  function select(value: string) {
-    if (language === value) return;
-    setAlternate(undefined);
-    setLanguage(value);
+    request.current = abort;
+    setSwitching(true);
     setStatus('');
+    setLateTrack(undefined);
+    try {
+      const confirmed = await choose(next, tracks, abort.signal);
+      if (abort.signal.aborted) return;
+      if (confirmed) setLanguage(value);
+      else setStatus('YouTube did not switch tracks. Try its Subtitles/CC menu.');
+    } catch {
+      if (!abort.signal.aborted) setStatus('Could not switch the playback subtitles.');
+    } finally {
+      request.current = null;
+      if (!abort.signal.aborted) setSwitching(false);
+    }
   }
   function availableCues() {
     const search = panel.querySelector<HTMLInputElement>(
       'input[type="search"], input[role="searchbox"], #search-input input',
     );
-    if (language === 'native' && search?.value.trim())
-      throw new Error('Clear the YouTube transcript search to export all subtitles.');
+    if (!track && search?.value.trim()) throw new Error('Clear the YouTube transcript search to export all subtitles.');
     return cues;
   }
   async function copy() {
@@ -161,16 +191,14 @@ function TranscriptTools({
               items={languages}
               portal={portal}
               value={language}
-              onChange={select}
+              onChange={(value) => {
+                void select(value);
+              }}
+              disabled={switching}
               chevron={chevron}
               check={check}
             />
           </>
-        )}
-        {nativePicker && (
-          <Button type="button" size="sm" variant="outline" onClick={() => nativePicker.click()}>
-            YouTube languages
-          </Button>
         )}
         <span className="sr-only" id="fm-transcript-format-label">
           Subtitle download format
@@ -189,7 +217,7 @@ function TranscriptTools({
           type="button"
           size="sm"
           variant="outline"
-          disabled={loading || !cues.length}
+          disabled={switching || loading || !cues.length}
           onClick={() => {
             void copy();
           }}
@@ -197,14 +225,40 @@ function TranscriptTools({
           <Copy size={14} aria-hidden="true" />
           Copy text
         </Button>
-        <Button type="button" size="sm" variant="outline" disabled={loading || !cues.length} onClick={save}>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={switching || loading || !cues.length}
+          onClick={save}
+        >
           <Download size={14} aria-hidden="true" />
           Download subtitles
         </Button>
       </div>
       <p role="status" className="mt-1 text-muted-foreground empty:sr-only">
-        {loading ? 'Loading subtitle track…' : status}
+        {switching
+          ? 'Switching playback subtitles…'
+          : delayed
+            ? 'The player selected this track. Its subtitle text has not arrived yet.'
+            : loading
+              ? 'Waiting for playback subtitles…'
+              : status}
       </p>
+      {delayed && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="mt-2"
+          onClick={() => {
+            setLateTrack(undefined);
+            reloadPlaybackTrack();
+          }}
+        >
+          Reload playback subtitles
+        </Button>
+      )}
       {alternate && (
         <ol
           data-frametica-transcript-alternate
@@ -225,10 +279,12 @@ function TranscriptTools({
 
 export const captionTool = definePlugin({
   id: 'caption-tool',
-  requires: [youtubeTranscript, players, toolsPanel],
+  requires: [youtubeTranscript, youtubeControls, players, toolsPanel],
   activate(ctx) {
     const service = ctx.get(players);
     const transcript = ctx.get(youtubeTranscript);
+    const controls = ctx.get(youtubeControls);
+    const stream = watchPlaybackCaptions(() => service.current()?.mediaId, ctx.signal);
     let mounted: { panel: HTMLElement; mediaId: string; host: HTMLElement; dispose: () => void } | undefined;
     let pending: AbortController | undefined;
     let toast: ReturnType<typeof createUiSurface> | undefined;
@@ -262,7 +318,20 @@ export const captionTool = definePlugin({
           for (const row of rows) row.removeAttribute('data-frametica-native-cues-hidden');
         };
       };
-      ui.render(<TranscriptTools panel={panel} mediaId={player.mediaId} portal={ui.portal} hideNative={hideNative} />);
+      ui.render(
+        <TranscriptTools
+          panel={panel}
+          mediaId={player.mediaId}
+          portal={ui.portal}
+          hideNative={hideNative}
+          stream={stream}
+          choose={(track, tracks, signal) =>
+            service.current()?.mediaId === player.mediaId
+              ? choosePlaybackTrack(player, () => controls.settings(player), track, tracks, signal)
+              : Promise.resolve(false)
+          }
+        />,
+      );
     }
 
     async function open() {

@@ -1,15 +1,18 @@
-import type { CaptionCue } from '@frametica/contracts';
-
-declare const unsafeWindow: Window | undefined;
+declare const unsafeWindow: (Window & typeof globalThis) | undefined;
 
 interface YouTubePlayer extends HTMLElement {
   getOption?(module: string, key: string): unknown;
+  setOption?(module: string, key: string, value: unknown): void;
+  loadModule?(module: string): void;
   getPlayerResponse?(): PlayerData | undefined;
 }
 
+export function playbackWindow() {
+  return typeof unsafeWindow === 'undefined' ? window : unsafeWindow;
+}
+
 function nativePlayer() {
-  const page = typeof unsafeWindow === 'undefined' ? document : unsafeWindow.document;
-  return page.getElementById('movie_player') as YouTubePlayer | null;
+  return playbackWindow().document.getElementById('movie_player') as YouTubePlayer | null;
 }
 
 export interface YouTubeCaptionTrack {
@@ -17,7 +20,7 @@ export interface YouTubeCaptionTrack {
   label: string;
   language: string;
   vssId?: string;
-  url: URL;
+  kind: string;
 }
 
 interface PlayerData {
@@ -80,7 +83,8 @@ function tracksFrom(data: PlayerData | undefined, mediaId: string): YouTubeCapti
       text(name.simpleText) ||
       (Array.isArray(name.runs) ? name.runs.map((run) => text(record(run).text)).join('') : '') ||
       language;
-    return [{ id: `track-${index}`, label, language, vssId: text(item.vssId) || undefined, url }];
+    const kind = text(item.kind) || url.searchParams.get('kind') || '';
+    return [{ id: `track-${index}`, label, language, vssId: text(item.vssId) || undefined, kind }];
   });
 }
 
@@ -91,9 +95,57 @@ export function currentTrack(tracks: readonly YouTubeCaptionTrack[]) {
     if (translation) return tracks.find((item) => item.language === translation);
     const vss = text(track.vssId || track.id);
     const language = text(track.languageCode);
-    return tracks.find((item) => vss && item.vssId === vss) ?? tracks.find((item) => item.language === language);
+    const sameLanguage = tracks.filter((item) => item.language === language);
+    return (
+      tracks.find((item) => vss && item.vssId === vss) ??
+      sameLanguage.find((item) => item.kind === text(track.kind)) ??
+      sameLanguage[0]
+    );
   } catch {
     return undefined;
+  }
+}
+
+function captionsButton() {
+  return nativePlayer()?.querySelector<HTMLButtonElement>('.ytp-subtitles-button');
+}
+
+export function captionsAreOff() {
+  return captionsButton()?.getAttribute('aria-pressed') === 'false';
+}
+
+export function setPlaybackTrack(track: YouTubeCaptionTrack) {
+  try {
+    const player = nativePlayer();
+    if (!player?.setOption) return false;
+    if (captionsAreOff()) captionsButton()?.click();
+    const nativeTracks = player.getOption?.('captions', 'tracklist');
+    const list: unknown[] = Array.isArray(nativeTracks) ? nativeTracks : [];
+    const exact = list.find((item) => track.vssId && record(item).vssId === track.vssId);
+    const match =
+      exact ??
+      list.find((item) => record(item).languageCode === track.language && text(record(item).kind) === track.kind);
+    if (!match && !list.length) player.loadModule?.('captions');
+    player.setOption(
+      'captions',
+      'track',
+      match ?? {
+        languageCode: track.language,
+        ...(track.kind ? { kind: track.kind } : {}),
+        ...(track.vssId ? { vssId: track.vssId } : {}),
+      },
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function reloadPlaybackTrack() {
+  try {
+    nativePlayer()?.setOption?.('captions', 'reload', true);
+  } catch {
+    /* The native player may still be changing videos. */
   }
 }
 
@@ -117,36 +169,4 @@ export async function loadTracks(mediaId: string, signal: AbortSignal) {
   const response = await fetch(watch, { signal });
   if (!response.ok) return [];
   return tracksFrom(embeddedPlayerData(await response.text()), mediaId) ?? [];
-}
-
-export async function readTrack(track: YouTubeCaptionTrack, signal: AbortSignal): Promise<CaptionCue[]> {
-  const url = new URL(track.url);
-  url.searchParams.set('fmt', 'json3');
-  const response = await fetch(url, { signal });
-  const raw = response.ok ? await response.text() : '';
-  if (!raw.trim()) throw new Error('YouTube did not return this language. The native transcript is still available.');
-  let data: Record<string, unknown>;
-  try {
-    data = record(JSON.parse(raw));
-  } catch (cause) {
-    throw new Error('YouTube did not return a readable subtitle track.', { cause });
-  }
-  const events: unknown[] = Array.isArray(data.events) ? data.events : [];
-  const cues = events.flatMap((item) => {
-    const event = record(item);
-    if (typeof event.tStartMs !== 'number' || !Number.isSafeInteger(event.tStartMs) || !Array.isArray(event.segs))
-      return [];
-    const content = event.segs
-      .map((segment) => text(record(segment).utf8))
-      .join('')
-      .trim();
-    if (!content) return [];
-    const endMs =
-      typeof event.dDurationMs === 'number' && Number.isSafeInteger(event.dDurationMs)
-        ? event.tStartMs + event.dDurationMs
-        : undefined;
-    return [{ text: content, startMs: event.tStartMs, endMs }];
-  });
-  if (!cues.length) throw new Error('This subtitle track has no available text.');
-  return cues;
 }
