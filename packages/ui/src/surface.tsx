@@ -1,7 +1,22 @@
+import { notifications } from '@frametica/core';
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import css from './frametica.css';
 import { SurfaceTooltips } from './shadcn/tooltip';
+
+interface SurfaceAppearance {
+  readonly theme: 'system' | 'dark' | 'light';
+  readonly density: 'compact' | 'comfortable';
+}
+
+const appearanceChanged = notifications();
+let appearance: SurfaceAppearance = { theme: 'system', density: 'comfortable' };
+
+export function setAppearance({ theme, density }: SurfaceAppearance) {
+  if (appearance.theme === theme && appearance.density === density) return;
+  appearance = { theme, density };
+  appearanceChanged.emit();
+}
 
 function themeForPage(systemDark: boolean) {
   const page = document.documentElement;
@@ -19,14 +34,17 @@ export function installUiTheme(shadow: ShadowRoot) {
   style.textContent = css;
   shadow.prepend(style);
   const update = () => {
-    const theme = themeForPage(preferred.matches);
+    const theme = appearance.theme === 'system' ? themeForPage(preferred.matches) : appearance.theme;
     if (host.dataset.theme !== theme) host.dataset.theme = theme;
+    if (host.dataset.density !== appearance.density) host.dataset.density = appearance.density;
   };
+  const unwatch = appearanceChanged.watch(update);
   const observer = new MutationObserver(update);
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ['dark', 'class', 'data-theme'] });
   preferred.addEventListener('change', update);
   update();
   return () => {
+    unwatch();
     observer.disconnect();
     preferred.removeEventListener('change', update);
     style.remove();

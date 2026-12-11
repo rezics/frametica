@@ -1,15 +1,25 @@
 import { capability, notifications } from '@frametica/core';
 import type { ReactNode } from 'react';
 
-interface ToolWidget {
+export interface ToolWidget {
   id: string;
   label: string;
+  zh?: string;
   icon: ReactNode;
   open: () => void;
   placement?: 'header';
 }
 
-export const toolsPanel = capability<{ add(widget: ToolWidget): () => void }>('tools-panel');
+export type ToolRegistry = ReturnType<typeof createToolsRegistry>;
+
+export const toolsPanel = capability<ToolRegistry>('tools-panel');
+
+export function orderedTools(widgets: readonly ToolWidget[], order: readonly string[]) {
+  const positions = new Map(order.map((id, index) => [id, index]));
+  return widgets
+    .filter(({ placement }) => !placement)
+    .sort((a, b) => (positions.get(a.id) ?? order.length) - (positions.get(b.id) ?? order.length));
+}
 
 export function createToolsRegistry() {
   const changes = notifications();
