@@ -12,6 +12,10 @@ const uiNotices = await readFile(new URL('../licenses/ui-dependencies.txt', impo
 const upstream = 'https://github.com/rezics/frametica';
 const source = process.env.FRAMETICA_SOURCE_URL || `${upstream}/tree/v${version}`;
 if (!/^https:\/\/[^\s]+$/.test(source)) throw new Error('FRAMETICA_SOURCE_URL must be an HTTPS URL');
+const updateBase = process.env.FRAMETICA_UPDATE_BASE_URL?.replace(/\/$/, '');
+if (updateBase && !/^https:\/\/[^\s]+$/.test(updateBase)) {
+  throw new Error('FRAMETICA_UPDATE_BASE_URL must be an HTTPS URL');
+}
 
 const presets = JSON.parse(
   await readFile(new URL('../packages/userscript/src/presets/metadata.json', import.meta.url), 'utf8'),
@@ -45,6 +49,7 @@ const embeddedTheme = {
 for (const preset of selected) {
   const { id, file } = preset;
   const entry = `./packages/userscript/src/presets/${id}.ts`;
+  const updateUrl = updateBase ? `${updateBase}/${file}` : undefined;
   const header = [
     '// ==UserScript==',
     `// @name         ${preset.name}`,
@@ -54,6 +59,7 @@ for (const preset of selected) {
     `// @homepageURL  ${upstream}`,
     `// @source       ${source}`,
     `// @license      ${license}`,
+    ...(updateUrl ? [`// @updateURL    ${updateUrl}`, `// @downloadURL  ${updateUrl}`] : []),
     ...preset.match.map((pattern) => `// @match        ${pattern}`),
     ...(preset.exclude ?? []).map((pattern) => `// @exclude      ${pattern}`),
     '// @run-at       document-idle',

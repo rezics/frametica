@@ -1,63 +1,60 @@
 # Frametica
 
-Frametica is a local browser toolkit for changing video playback speed, saving a frame as a PNG, and accessing YouTube covers and subtitles. It is built as a userscript from a preset of plugins.
+Frametica 是一个给网页视频用的油猴脚本。它可以调节播放速度、截取视频画面，并为桌面版 YouTube 增加封面查看、字幕导出和网页全屏。
 
-| Preset    | Built script                     | Where it runs                                                                                                                                                                                                              |
-| --------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `default` | `dist/frametica.user.js`         | Top-level HTTP(S) pages with an HTML5 video. Uses the floating toolbar.                                                                                                                                                    |
-| `youtube` | `dist/frametica.youtube.user.js` | Desktop YouTube watch pages. Enhances YouTube's Playback speed submenu and adds a camera button at the left edge of its bottom-right controls. The right-edge tools button opens covers, subtitle downloads, and settings. |
+[GitHub 源码](https://github.com/rezics/frametica) · [版本与更新记录](https://github.com/rezics/frametica/releases) · [反馈问题](https://github.com/rezics/frametica/issues)
 
-To use both scripts together, the default preset excludes `https://www.youtube.com/*`. Each preset has its own settings, also available via the **Frametica settings** userscript menu. The generic toolbar starts with a `0.25×` speed step. Frame capture is available when the browser allows reading the current frame.
+## 安装
 
-The camera opens a screenshot gallery at the top right with the newest capture first. Each entry has save, copy, and remove controls. Select its timestamp to seek. **Save all** downloads one ZIP of the original PNGs and **Discard all** clears the list.
+1. 在桌面浏览器安装 [Tampermonkey（油猴）](https://www.tampermonkey.net/)。
+2. 在下表选择需要的脚本，打开链接并在油猴弹出的页面点击 **安装**。
+3. 打开或刷新视频页面。通用版会显示悬浮工具栏，YouTube 版会在播放器内加入新按钮。
 
-On YouTube, **Settings → Playback speed** opens the native speed controls by default. **Advanced Mode** at the bottom opens a vertical list where you can apply, add, and remove speeds. Select **+**, type a speed, and press **Enter** to save it. **Esc** cancels the entry. Saved values survive reloads. Choose **Advanced** under **Default playback speed panel** in Frametica settings to open the vertical list directly. Playback at a saved speed depends on browser and player support.
+| 脚本                  | 适用范围                                                      | GitHub 源                                                                                                 |
+| --------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Frametica             | HTTP(S) 网页上的 HTML5 视频，排除 `https://www.youtube.com/*` | [安装通用版](https://github.com/rezics/frametica/releases/latest/download/frametica.user.js)              |
+| Frametica for YouTube | 桌面版 YouTube 的 `www.youtube.com/watch` 播放页              | [安装 YouTube 版](https://github.com/rezics/frametica/releases/latest/download/frametica.youtube.user.js) |
 
-The subtitle widget exports the active YouTube transcript as WebVTT. It uses the language selected in YouTube's transcript panel and estimates cue end times from adjacent starts when the transcript supplies only start times. Videos with a usable YouTube transcript support this export. [YouTube transcript help](https://support.google.com/youtube/answer/15930243)
+只看 YouTube，安装 YouTube 版即可。两个版本可以同时安装，设置各自保存。脚本的桌面浏览器构建目标是 Chromium 111+ 和 Firefox 128+，油猴扩展本身的浏览器要求以扩展商店为准。
 
-In normal view, the right-edge box button peeks out and slides into view when hovered or focused. **View cover** opens a full-viewport image viewer with link, open-original, and download actions. Scroll to zoom and drag a zoomed image to pan. Press **Esc**, select the close button, or click around the image to dismiss it. **View subtitles** opens the native YouTube transcript and adds a track picker, Copy text, and VTT, SRT, or TXT download. The picker follows the player's active captions in both directions. Copies and downloads use the subtitle text already fetched by the player. If the player has selected a language but its text is still unavailable, the panel keeps the selection and offers to reload playback subtitles. The tools are hidden in theater mode, YouTube fullscreen, and Frametica web fullscreen.
+安装链接会指向最新的正式发布版。首个 Release 发布前，可以[从源码构建并导入](#从源码构建)。发布版会通过油猴检查 GitHub 上的更新，检查频率由油猴设置决定。
 
-**Web fullscreen** sits next to the native fullscreen control and fills the current browser viewport. Select it again or press **Esc** to return to the previous layout.
+## 使用
 
-**Frametica settings → Shortcuts** lists actions from Frametica and YouTube. Add multiple keys to an action, disable individual keys or an entire action, or reset an action to its defaults. On YouTube, **W** toggles Frametica web fullscreen, **Esc** exits it, and **S** opens the current video's **Save to playlist** chooser when YouTube exposes its chooser button. YouTube’s registered keys keep their usual behavior unless you change them here. Browser shortcuts remain under browser control.
+- **调速** · 通用版在悬浮工具栏调速，默认步长为 `0.25×`。YouTube 版可在播放器的 **Settings → Playback speed → Advanced Mode** 添加、自定义或移除速度。
+- **截帧** · 点相机按钮打开截图图库。单张可保存为 PNG、复制或移除，点击时间戳可跳回对应画面。**Save all** 将原始 PNG 打包为 ZIP。
+- **封面、字幕和分享卡片** · 在 YouTube 普通观看模式下，悬停或聚焦页面右侧的 **Frametica tools**。**View cover** 可以预览和下载封面，**View subtitles** 会打开 YouTube 的字幕面板并提供复制及 VTT、SRT、TXT 导出，**Create share card** 可生成 PNG 分享卡片。
+- **网页全屏和快捷键** · YouTube 原生全屏按钮旁边是 **Web fullscreen**。默认按 **W** 切换网页全屏、按 **Esc** 退出、按 **S** 打开 YouTube 的 **Save to playlist**（该操作可用时）。在 **Frametica settings → Shortcuts** 可修改按键。
+- **设置** · 可从油猴菜单打开 **Frametica settings**，开关功能或调整偏好。
 
-Open **Frametica tools → Create share card** to preview a YouTube card with the video cover, channel banner and avatar, title, and available stats. **Copy PNG** and **Download PNG** export the same 1200 × 1000 image.
+## 常见问题
 
-## Build and install
+- **点链接没有出现安装界面？** 确认油猴已启用。在当前 Chromium 浏览器的油猴扩展详情中开启 **Allow User Scripts（允许用户脚本）**。如果浏览器没有这个选项，按油猴 FAQ 开启扩展开发者模式。如果浏览器把脚本下载为文件，可从油猴管理面板的 **Utilities（实用工具）** 导入该 `.user.js` 文件。[Tampermonkey FAQ](https://www.tampermonkey.net/faq.php?q=Q209)
+- **YouTube 上找不到右侧工具？** 回到桌面版 YouTube 的普通观看模式。影院模式、原生全屏和网页全屏会隐藏右侧工具入口。
+- **截图失败或没有可导出的字幕？** 截图需要浏览器允许读取视频帧。字幕导出需要 YouTube 已提供可用的字幕或转录文本。切换字幕轨道后若文本尚未加载，可按面板提示重新加载播放字幕。
+- **如何卸载？** 在油猴管理面板停用或删除对应脚本，然后刷新视频页面。
 
-Use Node.js 22.13 or later and the pnpm version pinned in `package.json`. The desktop browser targets for the built scripts are Chromium 111+ and Firefox 128+. [Tailwind CSS browser compatibility](https://tailwindcss.com/docs/compatibility#browser-support)
+## 从源码构建
+
+使用 Node.js 22.13+ 和 `package.json` 中固定的 pnpm 版本。克隆仓库后运行以下命令。
 
 ```sh
+git clone https://github.com/rezics/frametica.git
+cd frametica
 pnpm install --frozen-lockfile
 pnpm build
 ```
 
-Import the file for your preset into Tampermonkey, or serve `dist/` locally and open the `.user.js` URL in the userscript manager. To build one preset, run `pnpm build --preset default` or `pnpm build --preset youtube`.
+在油猴管理面板导入 `dist/frametica.user.js` 或 `dist/frametica.youtube.user.js`。只构建一个版本时，使用 `pnpm build --preset default` 或 `pnpm build --preset youtube`。
 
-```sh
-pnpm check
-pnpm exec playwright install chromium
-pnpm test
-```
+`pnpm check` 检查格式、代码和类型。首次运行浏览器测试前执行 `pnpm exec playwright install chromium`，随后运行 `pnpm test`。交互式排查使用 BrowserOS Neo，可通过 `pnpm neo list` 连接 `FRAMETICA_NEO_URL` 指定的本地端点。
 
-`pnpm check` runs Oxfmt, type-aware Oxlint, and TypeScript. Run `pnpm format` to apply formatting. The browser tests check for uncaught exceptions and Frametica error logs while exercising video fixtures, including the settings theme and keyboard focus, the tool launcher's hover, and the player display modes. Set `FRAMETICA_BROWSER_CHANNEL=chrome` to use an installed Chrome instead of Playwright's Chromium.
+脚本预设和匹配规则见 [`packages/userscript/src/presets/`](packages/userscript/src/presets/)。功能和站点适配在 [`packages/plugins/src/`](packages/plugins/src/)，插件依赖由 [`packages/core/`](packages/core/) 管理，共享接口和 UI 分别位于 [`packages/contracts/`](packages/contracts/) 和 [`packages/ui/`](packages/ui/)。
 
-Use BrowserOS Neo for interactive browser debugging. Prefer its registered MCP tools. To connect directly, set `FRAMETICA_NEO_URL` to the local URL shown in Neo and run `pnpm neo list`. Run `pnpm neo run .temp/neo-arguments.json` to send a JSON argument file containing the `code` field. Use a task-owned browser tab for live checks and keep the Playwright fixture suite for regression tests.
+## 发布与许可
 
-## Plugins and presets
+推送与 `package.json` 版本一致的 `vX.Y.Z` 标签后，[GitHub Actions](.github/workflows/release.yml) 会运行检查和构建，将两个 `.user.js` 文件上传到同一个 GitHub Release。脚本元数据会指向该版本的源码标签，以及用于检查和下载更新的正式版地址。
 
-Each built-in plugin has its own directory and entry point under `packages/plugins/src/`. It declares the service or command capabilities it provides and requires. `packages/core/` resolves the dependency graph, activates providers before consumers, and cleans them up in reverse order. Disabling a feature also deactivates its dependent plugins. `packages/contracts/` holds the interfaces shared across platform providers, features, and UI plugins.
+Frametica 使用 [AGPL-3.0-only](LICENSE) 许可。分发脚本时应提供对应源码及构建脚本，或同时提供其链接。自行构建发行版时，可用 `FRAMETICA_SOURCE_URL` 指定对应源码，用 `FRAMETICA_UPDATE_BASE_URL` 指定更新文件所在目录。
 
-For example, `frame-capture` registers the `capture.frame` command. The generic `frame-capture-button` contributes to the common floating toolbar, while `youtube-frame-capture` calls the same command from the native bottom-right controls. `youtube-speed-control` calls the shared speed command from YouTube's own gear menu. The shared `caption-export` plugin formats cues from a platform provider, and `caption-tool` contributes its download UI to the `tools-panel` capability. Adding another site can reuse these commands and replace the platform providers and presentation plugins through its preset.
-
-The widget interaction was informed by the settings and widgets panel in [Bilibili Evolved](https://github.com/the1812/Bilibili-Evolved/blob/5015359/src/components/settings-panel/SettingsContainer.vue). Local reference checkouts can live under the ignored `.temp/` directory.
-
-The files in `packages/userscript/src/presets/` select statically imported plugins and feature defaults. To add a preset, define it in that directory and add its URL patterns and output name to `metadata.json`. Keep platform DOM access in the platform plugins and userscript-manager APIs in the userscript host.
-
-`packages/ui/` provides the React mounting layer, shared Tailwind theme, and local shadcn components built on Base UI. The build compiles the stylesheet into each userscript and loads it into Frametica's shadow roots. YouTube's native player controls stay in the platform plugins. The settings dialog and tools panel use the same theme and Lucide React icons.
-
-## License and releases
-
-Frametica is licensed under [AGPL-3.0-only](LICENSE). Distribute the matching source and build scripts alongside the userscript, or link to them from the download. The build defaults to the `v<version>` source tag in this repository. Set `FRAMETICA_SOURCE_URL` to the matching source URL for a fork or another release location.
-
-Player-control SVGs come from [Lucide 0.545.0](https://github.com/lucide-icons/lucide/tree/2811d60184abb0917b716da13d8841ded48d0c31/icons). Both userscripts include the [Lucide vector license](licenses/lucide.txt), the [shadcn license](licenses/shadcn.txt), and the [UI dependency notices](licenses/ui-dependencies.txt).
+界面交互参考了 [Bilibili Evolved](https://github.com/the1812/Bilibili-Evolved/blob/5015359/src/components/settings-panel/SettingsContainer.vue)。发行脚本包含 [Lucide](licenses/lucide.txt)、[shadcn/ui](licenses/shadcn.txt) 和[其他 UI 依赖](licenses/ui-dependencies.txt)的许可声明。
