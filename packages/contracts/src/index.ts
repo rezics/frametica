@@ -114,8 +114,12 @@ export interface ThumbnailProvider {
 
 export interface ThumbnailService {
   current(playerId: string): URL | undefined;
+  state(playerId: string): ThumbnailState;
+  retry(playerId: string): void;
   watch(listener: () => void): Dispose;
 }
+
+export type ThumbnailState = { status: 'idle' | 'loading' | 'unavailable' } | { status: 'ready'; url: URL };
 
 export const thumbnailProvider = capability<ThumbnailProvider>('thumbnail.provider');
 export const thumbnails = capability<ThumbnailService>('thumbnail.current');
@@ -167,6 +171,8 @@ export interface CaptionTranscript {
   readonly cues: readonly CaptionCue[];
   exportVtt(): { blob: Blob; filename: string };
 }
+
+export type CaptionFormat = 'vtt' | 'srt' | 'txt';
 
 export const readCaptions =
   capability<(playerId: string, signal: AbortSignal) => Promise<CaptionTranscript>>('captions.read');

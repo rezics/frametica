@@ -1,15 +1,18 @@
 import { managedDownload, players, thumbnails } from '@frametica/contracts';
+import type { ThumbnailState } from '@frametica/contracts';
 import { definePlugin } from '@frametica/core';
 import { Button } from '@frametica/ui/button';
 import { Dialog, DialogTitle, LightboxContent } from '@frametica/ui/dialog';
 import { toolsPanel } from '@frametica/ui/tools';
 import { createModal } from '@frametica/ui/viewer';
 import type { ModalMount } from '@frametica/ui/viewer';
-import { Download, ExternalLink, Image, Link, X } from 'lucide-react';
+import { Download, ExternalLink, Image, Link, LoaderCircle, X } from 'lucide-react';
 import { useState, useSyncExternalStore } from 'react';
 import { downloadBlob } from '../shared/download';
+import { ZoomImage } from './zoom-image';
 
 const controlStyle = 'pointer-events-auto rounded-full border-white/20 bg-black/50 text-white hover:bg-white/20';
+const noPlayer: ThumbnailState = { status: 'idle' };
 
 export const thumbnailTool = definePlugin({
   id: 'thumbnail-tool',
@@ -21,7 +24,7 @@ export const thumbnailTool = definePlugin({
     const lightbox = createModal('cover');
     const snapshot = () => {
       const player = service.current();
-      return player && covers.current(player.id)?.href;
+      return player ? covers.state(player.id) : noPlayer;
     };
     const subscribe = (refresh: () => void) => {
       const stopPlayer = service.watch(refresh);
@@ -42,8 +45,12 @@ export const thumbnailTool = definePlugin({
     ctx.onDispose(lightbox.dispose);
 
     function Cover({ portal, close }: ModalMount) {
-      const url = useSyncExternalStore(subscribe, snapshot);
-      const [imageError, setImageError] = useState(false);
+      const cover = useSyncExternalStore(subscribe, snapshot);
+      const url = cover.status === 'ready' ? cover.url.href : undefined;
+      const [decoded, setDecoded] = useState<string>();
+      const [failed, setFailed] = useState<string>();
+      const unavailable = cover.status === 'unavailable' || cover.status === 'idle' || (!!url && failed === url);
+      const pending = !unavailable && (!url || decoded !== url);
       const [status, setStatus] = useState('');
       const [downloading, setDownloading] = useState(false);
       async function copyLink() {
@@ -84,20 +91,44 @@ export const thumbnailTool = definePlugin({
         >
           <LightboxContent portal={portal}>
             <DialogTitle className="sr-only">Video cover</DialogTitle>
-            <div className="absolute inset-0 grid place-items-center px-4 py-[64px] sm:px-12">
-              {url && !imageError ? (
-                <img
-                  className="pointer-events-auto max-h-[calc(100dvh-128px)] max-w-full rounded-sm object-contain"
-                  src={url}
-                  alt="Video cover"
-                  onError={() => setImageError(true)}
-                />
-              ) : (
-                <p className="text-sm text-white/80">
-                  {imageError ? 'The cover could not be displayed.' : 'Waiting for the video cover…'}
-                </p>
-              )}
-            </div>
+            {url && !unavailable && (
+              <ZoomImage
+                key={url}
+                url={url}
+                pending={pending}
+                loaded={() => setDecoded(url)}
+                failed={() => setFailed(url)}
+              />
+            )}
+            {(pending || unavailable) && (
+              <div className="absolute inset-0 grid place-content-center justify-items-center gap-3 text-sm text-white">
+                {pending ? (
+                  <p role="status" className="flex items-center gap-2.5">
+                    <LoaderCircle className="animate-spin motion-reduce:animate-none" size={22} aria-hidden="true" />
+                    Loading cover…
+                  </p>
+                ) : (
+                  <>
+                    <p role="alert">The video cover is unavailable.</p>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className={controlStyle}
+                      onClick={() => {
+                        const player = service.current();
+                        if (player) {
+                          setFailed(undefined);
+                          setDecoded(undefined);
+                          covers.retry(player.id);
+                        }
+                      }}
+                    >
+                      Retry
+                    </Button>
+                  </>
+                )}
+              </div>
+            )}
             <Button
               type="button"
               variant="ghost"

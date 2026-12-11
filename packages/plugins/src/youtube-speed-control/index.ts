@@ -135,7 +135,7 @@ export const youtubeSpeedControl = definePlugin({
       list.focus();
     });
     const schedule = onNextFrame(mount, ctx.signal);
-    observeDocument(schedule, ctx.signal);
+    observeDocument(schedule, ctx.signal, ['class', 'hidden', 'style', 'aria-controls', 'aria-expanded']);
     ctx.onDispose(service.watch(schedule));
     ctx.onDispose(presets.watch(schedule));
     ctx.onDispose(() => {

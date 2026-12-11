@@ -12,7 +12,15 @@ export const youtubeToolbarSlots = definePlugin({
   id: 'youtube-toolbar-slots',
   provides: [youtubeControls],
   activate(ctx) {
-    const settings = (player: Player) => player.root.querySelector<HTMLElement>('.ytp-settings-menu') ?? undefined;
+    const settings = (player: Player) => {
+      const target = player.root.querySelector('.ytp-settings-button')?.getAttribute('aria-controls');
+      const linked = target ? player.root.ownerDocument.getElementById(target) : null;
+      if (linked?.matches('.ytp-settings-menu') && player.root.contains(linked)) return linked;
+      const menus = player.root.querySelectorAll<HTMLElement>(
+        '.ytp-settings-menu:not(.ytpa-ambientlight-settings-menu)',
+      );
+      return [...menus].find((menu) => menu.getClientRects().length) ?? menus[0];
+    };
     ctx.provide(youtubeControls, {
       captureGroup(player) {
         const right = player.root.querySelector<HTMLElement>('.ytp-right-controls');

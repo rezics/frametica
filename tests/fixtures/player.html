@@ -47,7 +47,14 @@
         <div class="ytp-right-controls">
           <div class="ytp-right-controls-left">
             <button type="button">CC</button
-            ><button type="button" class="ytp-settings-button" aria-label="YouTube settings">⚙</button>
+            ><button
+              type="button"
+              class="ytp-settings-button"
+              aria-controls="native-player-settings"
+              aria-label="YouTube settings"
+            >
+              ⚙
+            </button>
           </div>
           <div class="ytp-right-controls-right">
             <button type="button" class="ytp-size-button">Theater mode</button
@@ -55,7 +62,8 @@
           </div>
         </div>
       </div>
-      <div class="ytp-settings-menu" hidden>
+      <div class="ytp-settings-menu ytpa-ambientlight-settings-menu" hidden></div>
+      <div class="ytp-settings-menu" id="native-player-settings" hidden>
         <div class="ytp-panel" id="main-settings">
           <button type="button" id="show-speed" class="ytp-menuitem" aria-haspopup="true" aria-label="Playback speed">
             <span class="ytp-menuitem-label">Playback speed</span
@@ -75,24 +83,27 @@
       ><button type="button" id="transcript">Show transcript</button></ytd-video-description-transcript-section-renderer
     >
     <ytd-engagement-panel-section-list-renderer
-      target-id="PAmodern_transcript_view"
+      target-id="engagement-panel-macro-markers-description-chapters"
       visibility="ENGAGEMENT_PANEL_VISIBILITY_HIDDEN"
       hidden
     >
       <div id="visibility-button"><button type="button" id="close-transcript">Close native transcript</button></div>
-      <transcript-segment-view-model
-        ><div class="ytwTranscriptSegmentViewModelTimestamp">0:12</div>
-        <span role="text">First &amp; second.</span></transcript-segment-view-model
-      >
-      <transcript-segment-view-model
-        ><div class="ytwTranscriptSegmentViewModelTimestamp">0:15</div>
-        <span role="text">Third line.</span></transcript-segment-view-model
-      >
+      <div role="tab" aria-label="Transcript" aria-selected="true">Transcript</div>
+      <div id="content">
+        <transcript-segment-view-model
+          ><div class="ytwTranscriptSegmentViewModelTimestamp">0:12</div>
+          <span role="text">First &amp; second.</span></transcript-segment-view-model
+        >
+        <transcript-segment-view-model
+          ><div class="ytwTranscriptSegmentViewModelTimestamp">0:15</div>
+          <span role="text">Third line.</span></transcript-segment-view-model
+        >
+      </div>
     </ytd-engagement-panel-section-list-renderer>
   </ytd-watch-flexy>
   <script>
     const gear = document.querySelector('.ytp-settings-button');
-    const popup = document.querySelector('.ytp-settings-menu');
+    const popup = document.getElementById('native-player-settings');
     const general = document.querySelector('#main-settings');
     const speed = document.querySelector('#speed-settings');
     gear.addEventListener('click', () => {
@@ -113,12 +124,12 @@
       else void document.querySelector('#movie_player').requestFullscreen();
     });
     document.querySelector('#transcript').addEventListener('click', () => {
-      const panel = document.querySelector('[target-id="PAmodern_transcript_view"]');
+      const panel = document.querySelector('[target-id="engagement-panel-macro-markers-description-chapters"]');
       panel.hidden = false;
       panel.setAttribute('visibility', 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED');
     });
     document.querySelector('#close-transcript').addEventListener('click', () => {
-      const panel = document.querySelector('[target-id="PAmodern_transcript_view"]');
+      const panel = document.querySelector('[target-id="engagement-panel-macro-markers-description-chapters"]');
       panel.hidden = true;
       panel.setAttribute('visibility', 'ENGAGEMENT_PANEL_VISIBILITY_HIDDEN');
     });

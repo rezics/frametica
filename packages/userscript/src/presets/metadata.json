@@ -11,6 +11,6 @@
     "name": "Frametica for YouTube",
     "file": "frametica.youtube.user.js",
     "match": ["https://www.youtube.com/*"],
-    "grants": ["GM_download"]
+    "grants": ["GM_download", "unsafeWindow"]
   }
 }

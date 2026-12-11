@@ -205,7 +205,7 @@ test('YouTube keeps native speeds by default and prepends capture in the right c
   await expect(page.getByRole('button', { name: 'Frametica tools', exact: true })).toBeHidden();
 });
 
-test('the right tools panel downloads the active YouTube transcript as WebVTT', async ({ page }) => {
+test('the combined YouTube panel keeps its own transcript and exports WebVTT', async ({ page }) => {
   await mockHost(page, new URL(youtubeUrl).origin);
   await mockThumbnails(page);
   await page.goto(youtubeUrl);
@@ -213,27 +213,91 @@ test('the right tools panel downloads the active YouTube transcript as WebVTT', 
   const trigger = page.getByRole('button', { name: 'Frametica tools', exact: true });
   await expect(trigger).toBeVisible();
   expect((await trigger.boundingBox()).x).toBeGreaterThan(page.viewportSize().width - 40);
-  await expect(page.getByRole('button', { name: 'Download subtitles as VTT' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Download subtitles', exact: true })).toBeHidden();
   await trigger.click();
   await page.getByRole('button', { name: 'View subtitles' }).click();
-  const viewer = page.getByRole('dialog', { name: 'Subtitles' });
-  await expect(viewer.getByRole('list', { name: 'Transcript' })).toContainText('First & second.');
-  await expect(viewer.getByText('0:12', { exact: true })).toBeVisible();
-  await expect(page.locator('[target-id="PAmodern_transcript_view"]')).toBeHidden();
+  const native = page.locator('[target-id="engagement-panel-macro-markers-description-chapters"]');
+  await expect(native.getByText('First & second.', { exact: true })).toBeVisible();
+  await expect(native.getByText('0:12', { exact: true })).toBeVisible();
+  await expect(native.locator('[data-frametica-transcript-tools]')).toHaveCount(1);
   await expect(page.getByRole('region', { name: 'Frametica tools' })).toBeHidden();
-  const rect = await viewer.boundingBox();
-  expect(rect.x + rect.width / 2).toBeCloseTo(page.viewportSize().width / 2, 0);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Download subtitles as VTT' }).click(),
+    native.getByRole('button', { name: 'Download subtitles', exact: true }).click(),
   ]);
   expect(download.suggestedFilename()).toBe('captions-AAAAAAAAAAA.vtt');
   expect(await readFile(await download.path(), 'utf8')).toContain(
     'WEBVTT\n\n00:00:12.000 --> 00:00:15.000\nFirst &amp; second.',
   );
-  await page.keyboard.press('Escape');
-  await expect(viewer).toHaveCount(0);
-  await expect(trigger).toBeFocused();
+  await native.getByRole('button', { name: 'Close native transcript' }).click();
+  await expect(native.locator('[data-frametica-transcript-tools]')).toHaveCount(0);
+});
+
+test('subtitle tools select the live player track, switch tracks and export SRT and TXT', async ({ page }) => {
+  await mockHost(page, new URL(youtubeUrl).origin);
+  await mockThumbnails(page);
+  await page.route('https://www.youtube.com/api/timedtext?**', (route) => {
+    const language = new URL(route.request().url()).searchParams.get('lang');
+    if (language === 'fr') return route.fulfill({ status: 200, body: '' });
+    return route.fulfill({
+      json: { events: [{ tStartMs: 1200, dDurationMs: 2000, segs: [{ utf8: language === 'es' ? 'Hola' : 'Hello' }] }] },
+    });
+  });
+  await page.goto(youtubeUrl);
+  await page.evaluate(() => {
+    const player = document.getElementById('movie_player');
+    player.getOption = () => ({ languageCode: 'es' });
+    player.getPlayerResponse = () => ({
+      videoDetails: { videoId: 'AAAAAAAAAAA' },
+      captions: {
+        playerCaptionsTracklistRenderer: {
+          captionTracks: [
+            ['en', 'English'],
+            ['es', 'Spanish'],
+            ['fr', 'French'],
+          ].map(([languageCode, simpleText]) => ({
+            languageCode,
+            name: { simpleText },
+            baseUrl: '/api/timedtext?v=AAAAAAAAAAA&lang=' + languageCode,
+          })),
+        },
+      },
+    });
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (value) => {
+          window.copiedCaption = value;
+        },
+      },
+    });
+  });
+  await page.addScriptTag({ path: youtube });
+  await page.getByRole('button', { name: 'Show transcript', exact: true }).click();
+  const tools = page.locator('[data-frametica-transcript-tools]');
+  const select = tools.getByRole('combobox', { name: 'Subtitle language' });
+  await expect(select).toHaveText('Spanish');
+  await expect(tools.getByRole('list', { name: 'Selected subtitle track' })).toContainText('Hola');
+  await tools.getByRole('button', { name: 'Copy text' }).click();
+  expect(await page.evaluate(() => window.copiedCaption)).toBe('Hola');
+  const format = tools.getByRole('combobox', { name: 'Subtitle download format' });
+  await format.click();
+  await page.getByRole('option', { name: 'SubRip (.srt)' }).click();
+  const save = tools.getByRole('button', { name: 'Download subtitles', exact: true });
+  const [srt] = await Promise.all([page.waitForEvent('download'), save.click()]);
+  expect(srt.suggestedFilename()).toBe('captions-AAAAAAAAAAA-es.srt');
+  expect(await readFile(await srt.path(), 'utf8')).toBe('1\n00:00:01,200 --> 00:00:03,200\nHola\n');
+  await select.click();
+  await page.getByRole('option', { name: 'English', exact: true }).click();
+  await expect(tools.getByRole('list', { name: 'Selected subtitle track' })).toContainText('Hello');
+  await format.click();
+  await page.getByRole('option', { name: 'Plain text (.txt)' }).click();
+  const [txt] = await Promise.all([page.waitForEvent('download'), save.click()]);
+  expect(txt.suggestedFilename()).toBe('captions-AAAAAAAAAAA-en.txt');
+  expect(await readFile(await txt.path(), 'utf8')).toBe('Hello\n');
+  await select.click();
+  await page.getByRole('option', { name: 'French', exact: true }).click();
+  await expect(tools.getByRole('status')).toContainText('native transcript is still available');
+  await expect(page.getByText('First & second.', { exact: true })).toBeVisible();
 });
 
 test('closing the dock with X or the launcher immediately tucks the box back in', async ({ page }) => {
@@ -412,17 +476,21 @@ test('YouTube opens and copies only the current video thumbnail after a slow pre
   await mockHost(page, new URL(youtubeUrl).origin);
   let releasePrevious;
   let previousStarted;
+  let releaseCurrent;
   const release = new Promise((resolve) => {
     releasePrevious = resolve;
   });
   const started = new Promise((resolve) => {
     previousStarted = resolve;
   });
+  const waitCurrent = new Promise((resolve) => {
+    releaseCurrent = resolve;
+  });
   await mockThumbnails(page, async (url) => {
     if (url.pathname.includes('AAAAAAAAAAA')) {
       previousStarted();
       await release;
-    }
+    } else await waitCurrent;
   });
   await page.addInitScript(() => {
     window.open = (url) => {
@@ -450,6 +518,8 @@ test('YouTube opens and copies only the current video thumbnail after a slow pre
     await expect(lightbox).toBeVisible();
   }
   await openCover();
+  await expect(lightbox.getByText('Loading cover…')).toBeVisible();
+  releaseCurrent();
   const open = lightbox.getByRole('button', { name: 'Open original image' });
   await expect(open).toBeEnabled();
   releasePrevious();
@@ -458,7 +528,13 @@ test('YouTube opens and copies only the current video thumbnail after a slow pre
   const links = await page.evaluate(() => [window.openedThumbnail, window.copiedThumbnail]);
   expect(links).toEqual(Array(2).fill('https://i.ytimg.com/vi/BBBBBBBBBBB/sddefault.jpg'));
   expect(await lightbox.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize() });
-  await lightbox.getByRole('img', { name: 'Video cover' }).click();
+  const cover = lightbox.getByRole('img', { name: 'Video cover' });
+  await cover.hover();
+  await page.mouse.wheel(0, -300);
+  await expect(cover).not.toHaveAttribute('data-zoom', '1.00');
+  await page.mouse.wheel(0, 500);
+  await expect(cover).toHaveAttribute('data-zoom', '1.00');
+  await cover.click();
   await expect(lightbox).toBeVisible();
   const [download] = await Promise.all([
     page.waitForEvent('download'),
@@ -473,4 +549,25 @@ test('YouTube opens and copies only the current video thumbnail after a slow pre
   await openCover();
   await lightbox.getByRole('button', { name: 'Close video cover' }).click();
   await expect(lightbox).toHaveCount(0);
+});
+
+test('the cover viewer shows a terminal error and lets the user retry the image', async ({ page }) => {
+  await mockHost(page, new URL(youtubeUrl).origin);
+  let available = false;
+  await page.route('https://i.ytimg.com/vi/**', (route) => {
+    if (!available) return route.abort();
+    return route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"></svg>',
+    });
+  });
+  await page.goto(youtubeUrl);
+  await page.addScriptTag({ path: youtube });
+  await page.getByRole('button', { name: 'Frametica tools', exact: true }).click();
+  await page.getByRole('button', { name: 'View cover' }).click();
+  const viewer = page.getByRole('dialog', { name: 'Video cover' });
+  await expect(viewer.getByRole('alert')).toContainText('unavailable');
+  available = true;
+  await viewer.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(viewer.getByRole('img', { name: 'Video cover' })).toBeVisible();
 });
