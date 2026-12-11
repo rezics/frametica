@@ -5,9 +5,10 @@ import { capability, definePlugin } from '@frametica/core';
 const cueSelector = 'ytd-transcript-segment-renderer, transcript-segment-view-model';
 const transcriptIds = new Set(['PAmodern_transcript_view', 'engagement-panel-searchable-transcript']);
 const transcriptTab = '[role="tab"][aria-label="Transcript"]';
+const timelinePanel = 'engagement-panel-timeline-view-consolidated';
 
 export const youtubeTranscript = capability<{
-  current(player: Player): HTMLElement | undefined;
+  current(player: Player, includeInactive?: boolean): HTMLElement | undefined;
   open(player: Player, signal: AbortSignal): Promise<HTMLElement>;
 }>('youtube.transcript-panel');
 
@@ -74,18 +75,23 @@ function watchScope(player: Player) {
   return id && id !== player.mediaId ? undefined : (watch ?? document);
 }
 
-function currentPanel(player: Player) {
+export function isExpandedPanel(panel: HTMLElement) {
+  const visibility = panel.getAttribute('visibility');
+  return (
+    !panel.hidden &&
+    (visibility ? visibility === 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED' : !!panel.getClientRects().length)
+  );
+}
+
+function currentPanel(player: Player, includeInactive = false) {
   const panels = watchScope(player)?.querySelectorAll<HTMLElement>('ytd-engagement-panel-section-list-renderer');
   return Array.from(panels ?? []).find((panel) => {
-    const visibility = panel.getAttribute('visibility');
-    if (
-      panel.hidden ||
-      (visibility ? visibility !== 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED' : !panel.getClientRects().length)
-    )
-      return false;
+    if (!isExpandedPanel(panel)) return false;
     if (transcriptIds.has(panel.getAttribute('target-id') ?? '')) return true;
     const tab = panel.querySelector(transcriptTab);
-    if (tab) return tab.getAttribute('aria-selected') === 'true';
+    if (tab) return includeInactive || tab.getAttribute('aria-selected') === 'true';
+    const model = panel as HTMLElement & { data?: { identifier?: { tag?: string } } };
+    if (includeInactive && model.data?.identifier?.tag === timelinePanel) return true;
     // Combined panels may omit target-id. Their rendered transcript cues identify them across locales.
     return (
       Boolean(panel.querySelector(`${cueSelector}, ytd-transcript-search-panel-renderer`)) ||

@@ -1,4 +1,5 @@
 import type { CaptionCue, Player } from '@frametica/contracts';
+import { Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 function formatTime(milliseconds: number) {
@@ -23,28 +24,41 @@ function cueAt(cues: readonly CaptionCue[], time: number) {
 export function PlaybackTranscript({
   player,
   cues,
-  nativeQuery,
+  active: visible,
+  showLiveCaption,
+  emptyMessage,
 }: {
   player: Player;
   cues: readonly CaptionCue[] | undefined;
-  nativeQuery: string | undefined;
+  active: boolean;
+  showLiveCaption: boolean;
+  emptyMessage?: string;
 }) {
-  const [active, setActive] = useState<CaptionCue>();
+  const [current, setCurrent] = useState<CaptionCue>();
   const [onscreen, setOnscreen] = useState('');
-  const [localQuery, setLocalQuery] = useState('');
+  const [search, setSearch] = useState('');
   const list = useRef<HTMLOListElement>(null);
-  const query = (nativeQuery ?? localQuery).trim().toLocaleLowerCase();
+  const query = search.trim().toLocaleLowerCase();
   const results = useMemo(
     () => (query ? cues?.filter(({ text }) => text.toLocaleLowerCase().includes(query)) : cues),
     [cues, query],
   );
 
   useEffect(() => {
-    const root = player.root;
-    const video = root.querySelector<HTMLVideoElement>('video.html5-main-video, video');
-    const updateTime = () => setActive(cues && video ? cueAt(cues, video.currentTime * 1000) : undefined);
+    if (!visible) return;
+    const video = player.root.querySelector<HTMLVideoElement>('video.html5-main-video, video');
+    const updateTime = () => setCurrent(cues && video ? cueAt(cues, video.currentTime * 1000) : undefined);
+    const events = new AbortController();
+    for (const event of ['timeupdate', 'seeking', 'seeked'])
+      video?.addEventListener(event, updateTime, { signal: events.signal });
+    updateTime();
+    return () => events.abort();
+  }, [cues, player, visible]);
+
+  useEffect(() => {
+    if (!visible || !showLiveCaption || cues?.length) return;
     const updateText = () => {
-      const segments = root.querySelectorAll('.ytp-caption-segment');
+      const segments = player.root.querySelectorAll('.ytp-caption-segment');
       setOnscreen(
         [...segments]
           .map((segment) => segment.textContent?.trim())
@@ -53,63 +67,45 @@ export function PlaybackTranscript({
       );
     };
     const observer = new MutationObserver(updateText);
-    observer.observe(root, { subtree: true, childList: true, characterData: true });
-    const events = new AbortController();
-    for (const event of ['timeupdate', 'seeking', 'seeked'])
-      video?.addEventListener(event, updateTime, { signal: events.signal });
-    updateTime();
+    observer.observe(player.root, { subtree: true, childList: true, characterData: true });
     updateText();
-    return () => {
-      observer.disconnect();
-      events.abort();
-    };
-  }, [player, cues]);
+    return () => observer.disconnect();
+  }, [player, visible, showLiveCaption, cues]);
 
-  function syncScroll() {
+  useEffect(() => {
     const container = list.current;
     const row = container?.querySelector('[aria-current="true"]');
-    if (query || !container?.clientHeight || !row) return;
+    if (!visible || query || !container?.clientHeight || !row) return;
     const viewport = container.getBoundingClientRect();
     const bounds = row.getBoundingClientRect();
     if (bounds.top < viewport.top || bounds.bottom > viewport.bottom) {
       container.scrollTop += bounds.top - viewport.top - (viewport.height - bounds.height) / 2;
     }
-  }
-
-  useEffect(syncScroll, [active, query]);
-  if (!cues?.length && !onscreen) return null;
+  }, [current, query, visible]);
   return (
-    <details className="mt-2 border-t border-border text-sm" onToggle={syncScroll}>
-      <summary className="cursor-pointer py-2">
-        Playback subtitles
-        {(onscreen || active) && <span className="block text-muted-foreground">{onscreen || active?.text}</span>}
-      </summary>
-      {nativeQuery === undefined && !!cues?.length && (
+    <>
+      <label className="flex h-8 shrink-0 items-center gap-2 rounded-full bg-muted px-3 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
+        <Search size={16} aria-hidden="true" />
         <input
           type="search"
-          aria-label="Search playback subtitles"
-          placeholder="Search playback subtitles"
-          className="mb-2 h-8 w-full rounded-full bg-muted px-3"
-          value={localQuery}
-          onChange={(event) => setLocalQuery(event.currentTarget.value)}
+          aria-label="Search subtitles"
+          placeholder="Search subtitles"
+          className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground"
+          value={search}
+          onChange={(event) => setSearch(event.currentTarget.value)}
         />
-      )}
+      </label>
       {results?.length ? (
-        <ol
-          ref={list}
-          data-frametica-transcript-alternate
-          aria-label="Selected subtitle track"
-          className="max-h-48 overflow-auto overscroll-contain"
-        >
+        <ol ref={list} aria-label="Subtitle cues" className="min-h-0 flex-1 overflow-auto overscroll-contain">
           {results.map((cue, index) => (
             <li key={`${cue.startMs}-${index}`}>
               <button
                 type="button"
-                aria-current={cue === active ? 'true' : undefined}
-                className="grid w-full grid-cols-[auto_1fr] items-start gap-2 rounded-lg px-2 py-1.5 text-start hover:bg-muted aria-[current=true]:bg-muted"
+                aria-current={cue === current ? 'true' : undefined}
+                className="grid w-full cursor-pointer grid-cols-[auto_1fr] items-start gap-2.5 rounded-lg px-2 py-2 text-start hover:bg-muted aria-[current=true]:bg-muted aria-[current=true]:font-medium"
                 onClick={() => player.seek(cue.startMs / 1000)}
               >
-                <time className="rounded-full bg-muted px-2 text-xs leading-5 tabular-nums">
+                <time className="min-w-10 rounded-full bg-muted px-1.5 text-center text-xs leading-5 font-medium text-muted-foreground tabular-nums">
                   {formatTime(cue.startMs)}
                 </time>
                 <span>{cue.text}</span>
@@ -118,8 +114,10 @@ export function PlaybackTranscript({
           ))}
         </ol>
       ) : query && cues?.length ? (
-        <p className="pb-2 text-muted-foreground">No matching playback subtitles.</p>
-      ) : null}
-    </details>
+        <p className="px-2 py-2 text-muted-foreground">No matching subtitles.</p>
+      ) : (
+        <p className="px-2 py-2 text-muted-foreground empty:hidden">{showLiveCaption ? onscreen : emptyMessage}</p>
+      )}
+    </>
   );
 }

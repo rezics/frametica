@@ -357,7 +357,7 @@ test('YouTube keeps native speeds by default and prepends capture in the right c
   await expect(page.getByRole('button', { name: 'Frametica tools', exact: true })).toBeHidden();
 });
 
-test('the combined YouTube panel keeps its own transcript and exports WebVTT', async ({ page }) => {
+test('the Subtitle tab keeps the native timeline tabs and exports WebVTT', async ({ page }) => {
   await mockHost(page, new URL(youtubeUrl).origin);
   await mockThumbnails(page);
   await page.goto(youtubeUrl);
@@ -365,25 +365,39 @@ test('the combined YouTube panel keeps its own transcript and exports WebVTT', a
   const trigger = page.getByRole('button', { name: 'Frametica tools', exact: true });
   await expect(trigger).toBeVisible();
   expect((await trigger.boundingBox()).x).toBeGreaterThan(page.viewportSize().width - 40);
-  await expect(page.getByRole('button', { name: 'Download subtitles', exact: true })).toBeHidden();
+  const native = page.locator('#native-transcript-panel');
+  const original = native.locator('#fixture-transcript');
+  const transcriptTab = native.getByRole('tab', { name: 'Transcript', exact: true });
+  const subtitleTab = native.getByRole('tab', { name: 'Subtitle', exact: true });
+  await page.getByRole('button', { name: 'Show transcript', exact: true }).click();
+  await expect(transcriptTab).toHaveAttribute('aria-selected', 'true');
+  await expect(subtitleTab).toHaveAttribute('aria-selected', 'false');
+  await expect(original.getByText('First & second.', { exact: true })).toBeVisible();
+  await expect(native.getByRole('tabpanel', { name: 'Subtitle' })).toBeHidden();
   await trigger.click();
   await page.getByRole('button', { name: 'View subtitles' }).click();
-  const native = page.locator('#native-transcript-panel');
   expect(await native.getAttribute('target-id')).toBeNull();
-  await expect(native.getByText('First & second.', { exact: true })).toBeVisible();
-  await expect(native.getByText('0:12', { exact: true })).toBeVisible();
-  await expect(native.locator('[data-frametica-transcript-tools]')).toHaveCount(1);
+  const subtitlePane = native.getByRole('tabpanel', { name: 'Subtitle' });
+  await expect(subtitleTab).toHaveAttribute('aria-selected', 'true');
+  await expect(transcriptTab).toHaveAttribute('aria-selected', 'false');
+  await expect(original).toBeHidden();
+  await expect(subtitlePane.getByText('First & second.', { exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Frametica tools' })).toBeHidden();
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    native.getByRole('button', { name: 'Download subtitles', exact: true }).click(),
+    subtitlePane.getByRole('button', { name: 'Download subtitles', exact: true }).click(),
   ]);
   expect(download.suggestedFilename()).toBe('captions-AAAAAAAAAAA.vtt');
   expect(await readFile(await download.path(), 'utf8')).toContain(
     'WEBVTT\n\n00:00:12.000 --> 00:00:15.000\nFirst &amp; second.',
   );
+  await native.getByRole('tab', { name: 'Chapters' }).click();
+  await expect(native.getByText('Introduction', { exact: true })).toBeVisible();
+  await expect(subtitlePane).toBeHidden();
+  await transcriptTab.click();
+  await expect(original.getByText('First & second.', { exact: true })).toBeVisible();
   await native.getByRole('button', { name: 'Close native transcript' }).click();
-  await expect(native.locator('[data-frametica-transcript-tools]')).toHaveCount(0);
+  await expect(native.locator('[data-frametica-subtitle-panel]')).toHaveCount(0);
 });
 
 test('About identifies the running script at the bottom of the settings sidebar', async ({ page }) => {
@@ -479,32 +493,36 @@ test('subtitle tools follow playback in both directions and export its fetched t
   });
   await page.addScriptTag({ path: youtube });
   await page.getByRole('button', { name: 'Show transcript', exact: true }).click();
-  const tools = page.locator('[data-frametica-transcript-tools]');
+  const transcript = page.locator('#native-transcript-panel');
+  const nativeSearch = transcript.getByRole('textbox', { name: 'Search transcript' });
+  await nativeSearch.fill('Third line');
+  await expect(transcript.getByText('First & second.', { exact: true })).toBeHidden();
+  const subtitleTab = transcript.getByRole('tab', { name: 'Subtitle', exact: true });
+  await subtitleTab.click();
+  const tools = transcript.getByRole('tabpanel', { name: 'Subtitle' });
   const select = tools.getByRole('combobox', { name: 'Subtitle language' });
   await expect(select).toHaveText('Spanish');
   const actionHeights = await tools
     .locator('.fm-transcript-actions > button')
     .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().height));
   expect(actionHeights).toEqual([32, 32, 32, 32]);
-  const alternate = tools.getByRole('list', { name: 'Selected subtitle track' });
-  const transcript = page.locator('#native-transcript-panel');
-  await tools.locator('summary').click();
-  await expect(alternate).toContainText('Hola');
+  const list = tools.getByRole('list', { name: 'Subtitle cues' });
+  await expect(list).toContainText('Hola');
   await select.click();
   await expect(page.getByRole('option', { name: 'Current selection' })).toHaveCount(0);
   await page.keyboard.press('Escape');
-  const search = transcript.getByRole('textbox', { name: 'Search transcript' });
-  await search.fill('Third line');
-  await expect(transcript.getByText('Third line.', { exact: true })).toBeVisible();
-  await expect(transcript.getByText('First & second.', { exact: true })).toBeHidden();
-  await expect(alternate).toBeHidden();
+  const search = tools.getByRole('searchbox', { name: 'Search subtitles' });
+  await search.fill('Hello');
+  await expect(list).toBeHidden();
+  await expect(tools.getByText('No matching subtitles.')).toBeVisible();
+  await search.fill('HOLA');
+  await expect(list).toBeVisible();
   await search.fill('');
-  await expect(alternate).toBeVisible();
   await page.locator('video').evaluate((video) => {
     Object.defineProperty(video, 'currentTime', { value: 1.5 });
     video.dispatchEvent(new Event('timeupdate'));
   });
-  await expect(alternate.getByRole('button', { name: /Hola/ })).toHaveAttribute('aria-current', 'true');
+  await expect(list.getByRole('button', { name: /Hola/ })).toHaveAttribute('aria-current', 'true');
   await tools.getByRole('button', { name: 'Copy text' }).click();
   expect(await page.evaluate(() => window.copiedCaption)).toBe('Hola');
   const format = tools.getByRole('combobox', { name: 'Subtitle download format' });
@@ -517,16 +535,14 @@ test('subtitle tools follow playback in both directions and export its fetched t
   await select.click();
   await page.getByRole('option', { name: 'German', exact: true }).click();
   await expect(select).toHaveText('German');
-  await tools.locator('summary').click();
-  await expect(alternate).toContainText('Guten Tag');
+  await expect(list).toContainText('Guten Tag');
   expect(await page.evaluate(() => window.playbackLanguage)).toBe('de');
   expect(await page.evaluate(() => window.loadedByPlayer.de)).toContain('<s>Guten Tag</s>');
   await page.evaluate(() =>
     document.getElementById('movie_player').setOption('captions', 'track', { languageCode: 'en' }),
   );
   await expect(select).toHaveText('English');
-  await tools.locator('summary').click();
-  await expect(alternate).toContainText('Hello');
+  await expect(list).toContainText('Hello');
   await format.click();
   await page.getByRole('option', { name: 'Plain text (.txt)' }).click();
   const [txt] = await Promise.all([page.waitForEvent('download'), save.click()]);
@@ -539,7 +555,9 @@ test('subtitle tools follow playback in both directions and export its fetched t
   await expect(save).toBeDisabled();
   expect(await page.evaluate(() => window.playbackLanguage)).toBe('fr');
   await expect(select).toHaveText('French');
-  await expect(transcript.getByText('First & second.', { exact: true })).toBeVisible();
+  await transcript.getByRole('tab', { name: 'Transcript', exact: true }).click();
+  await expect(nativeSearch).toHaveValue('Third line');
+  await expect(transcript.getByText('Third line.', { exact: true })).toBeVisible();
 });
 
 test('closing the dock with X or the launcher immediately tucks the box back in', async ({ page }) => {

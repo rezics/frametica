@@ -99,20 +99,30 @@
       visibility="ENGAGEMENT_PANEL_VISIBILITY_HIDDEN"
       hidden
     >
-      <div id="visibility-button"><button type="button" id="close-transcript">Close native transcript</button></div>
-      <div role="tab" aria-label="Transcript" aria-selected="true">Transcript</div>
+      <div id="header">
+        <div id="visibility-button"><button type="button" id="close-transcript">Close native transcript</button></div>
+        <div role="tablist" aria-label="Video timeline">
+          <button type="button" role="tab" id="chapters-tab" aria-selected="false">Chapters</button>
+          <button type="button" role="tab" id="transcript-tab" aria-label="Transcript" aria-selected="true">
+            Transcript
+          </button>
+        </div>
+      </div>
       <div id="content">
-        <yt-search-input-view-model>
-          <textarea aria-label="Search transcript" rows="1"></textarea>
-        </yt-search-input-view-model>
-        <transcript-segment-view-model
-          ><div class="ytwTranscriptSegmentViewModelTimestamp">0:12</div>
-          <span role="text">First &amp; second.</span></transcript-segment-view-model
-        >
-        <transcript-segment-view-model
-          ><div class="ytwTranscriptSegmentViewModelTimestamp">0:15</div>
-          <span role="text">Third line.</span></transcript-segment-view-model
-        >
+        <div id="fixture-transcript">
+          <yt-search-input-view-model>
+            <textarea aria-label="Search transcript" rows="1"></textarea>
+          </yt-search-input-view-model>
+          <transcript-segment-view-model
+            ><div class="ytwTranscriptSegmentViewModelTimestamp">0:12</div>
+            <span role="text">First &amp; second.</span></transcript-segment-view-model
+          >
+          <transcript-segment-view-model
+            ><div class="ytwTranscriptSegmentViewModelTimestamp">0:15</div>
+            <span role="text">Third line.</span></transcript-segment-view-model
+          >
+        </div>
+        <div id="fixture-chapters" hidden>Introduction</div>
       </div>
     </ytd-engagement-panel-section-list-renderer>
   </ytd-watch-flexy>
@@ -161,7 +171,16 @@
       const panel = document.getElementById('native-transcript-panel');
       panel.hidden = false;
       panel.setAttribute('visibility', 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED');
+      document.querySelector('#transcript-tab').click();
     });
+    function showTranscript(isTranscript) {
+      document.querySelector('#transcript-tab').setAttribute('aria-selected', String(isTranscript));
+      document.querySelector('#chapters-tab').setAttribute('aria-selected', String(!isTranscript));
+      document.querySelector('#fixture-transcript').hidden = !isTranscript;
+      document.querySelector('#fixture-chapters').hidden = isTranscript;
+    }
+    document.querySelector('#transcript-tab').addEventListener('click', () => showTranscript(true));
+    document.querySelector('#chapters-tab').addEventListener('click', () => showTranscript(false));
     document.querySelector('yt-search-input-view-model textarea').addEventListener('input', (event) => {
       const query = event.currentTarget.value.trim().toLowerCase();
       for (const row of document.querySelectorAll('transcript-segment-view-model')) {
