@@ -8,7 +8,17 @@ export interface ModalMount {
   close: () => void;
 }
 
-export function createModal(kind: 'settings' | 'cover' | 'captions' | 'share-card') {
+export function createModal(
+  kind:
+    | 'settings'
+    | 'cover'
+    | 'captions'
+    | 'share-card'
+    | 'danmaku'
+    | 'media-download'
+    | 'video-info'
+    | 'playback-tools',
+) {
   let dispose: (() => void) | undefined;
   return {
     open(render: (mount: ModalMount) => ReactNode) {

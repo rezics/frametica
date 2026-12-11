@@ -1,10 +1,13 @@
 import { capability } from '@frametica/core';
 import type { Dispose } from '@frametica/core';
+import type { Appearance, OptionValues } from './manager';
+export * from './manager';
 
 export interface Player {
   readonly id: string;
   readonly mediaId: string;
   readonly root: HTMLElement;
+  readonly element: HTMLElement;
   readonly rate: number;
   readonly time: number;
   readonly canCapture: boolean;
@@ -177,26 +180,18 @@ export type ThumbnailState = { status: 'idle' | 'loading' | 'unavailable' } | { 
 export const thumbnailProvider = capability<ThumbnailProvider>('thumbnail.provider');
 export const thumbnails = capability<ThumbnailService>('thumbnail.current');
 
-export interface FeatureOption {
-  readonly id: string;
-  readonly label: string;
-  readonly group: 'playback' | 'display' | 'tools';
-  readonly description: string;
-  readonly defaultEnabled: boolean;
-}
-
 export interface Preferences {
-  readonly speedStep: number;
-  readonly speedPanel: 'native' | 'advanced';
+  readonly appearance: Appearance;
+  readonly options: Readonly<Record<string, OptionValues>>;
   readonly speedPresets: readonly number[];
   readonly enabled: Readonly<Record<string, boolean>>;
   readonly shortcuts: ShortcutPreferences;
 }
 
 export interface PreferencesService {
-  readonly features: readonly FeatureOption[];
-  readonly showSpeedPanelSetting: boolean;
   get(this: void): Preferences;
+  options(id: string): OptionValues;
+  setOptions(id: string, values: OptionValues): Promise<void>;
   update(preferences: Partial<Preferences> | ((current: Preferences) => Partial<Preferences>)): Promise<void>;
   watch(this: void, listener: () => void): Dispose;
 }
