@@ -10,6 +10,7 @@
     "./settings-panel": "./src/settings-panel/index.tsx",
     "./settings-tool": "./src/settings-tool/index.tsx",
     "./thumbnail-tool": "./src/thumbnail-tool/index.tsx",
+    "./youtube-share-card": "./src/youtube-share-card/index.tsx",
     "./*": "./src/*/index.ts"
   },
   "dependencies": {

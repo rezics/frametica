@@ -9,6 +9,7 @@ import { youtubeCaptions } from '@frametica/plugins/youtube-captions';
 import { youtubeFrameCapture } from '@frametica/plugins/youtube-frame-capture';
 import { youtubeNavigation } from '@frametica/plugins/youtube-navigation';
 import { youtubePlayer } from '@frametica/plugins/youtube-player';
+import { youtubeShareCard } from '@frametica/plugins/youtube-share-card';
 import { youtubeSpeedControl } from '@frametica/plugins/youtube-speed-control';
 import { youtubeThumbnailProvider } from '@frametica/plugins/youtube-thumbnail-provider';
 import { youtubeToolbarSlots } from '@frametica/plugins/youtube-toolbar-slots';
@@ -35,6 +36,7 @@ export default definePreset({
     floatingTools,
     thumbnail,
     thumbnailTool,
+    youtubeShareCard,
     captionExport,
     captionTool,
     settingsTool,
@@ -55,6 +57,13 @@ export default definePreset({
       label: 'Subtitle downloads',
       group: 'tools',
       description: 'Export the current YouTube transcript as WebVTT.',
+      defaultEnabled: true,
+    },
+    {
+      id: youtubeShareCard.id,
+      label: 'Video share cards',
+      group: 'tools',
+      description: 'Copy or download a PNG card for the current YouTube video.',
       defaultEnabled: true,
     },
     {

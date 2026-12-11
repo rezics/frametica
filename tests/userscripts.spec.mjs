@@ -787,3 +787,128 @@ test('the cover viewer shows a terminal error and lets the user retry the image'
   await viewer.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(viewer.getByRole('img', { name: 'Video cover' })).toBeVisible();
 });
+
+test('YouTube previews, copies and downloads the current video share card as a PNG', async ({ page }) => {
+  await mockHost(page, new URL(youtubeUrl).origin);
+  await mockThumbnails(page);
+  const channelId = 'UC' + 'A'.repeat(22);
+  const bannerUrl = 'https://yt3.googleusercontent.com/channel-banner.jpg';
+  const ytInitialData = {
+    header: {
+      pageHeaderRenderer: {
+        content: {
+          pageHeaderViewModel: {
+            banner: { imageBannerViewModel: { image: { sources: [{ url: bannerUrl, width: 1707 }] } } },
+          },
+        },
+      },
+    },
+  };
+  await page.route(`https://www.youtube.com/channel/${channelId}`, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<script>var ytInitialData = ${JSON.stringify(ytInitialData)};</script>`,
+    }),
+  );
+  await page.route(bannerUrl, (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      headers: { 'access-control-allow-origin': '*' },
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="1707" height="284"><rect width="100%" height="100%" fill="lime"/></svg>',
+    }),
+  );
+  await page.goto(youtubeUrl);
+  await page.evaluate((channel) => {
+    window.ytInitialPlayerResponse = {
+      videoDetails: {
+        videoId: 'AAAAAAAAAAA',
+        title: '一段 YouTube 测试视频',
+        author: 'Frametica test channel',
+        channelId: channel,
+        viewCount: '32100',
+        lengthSeconds: '62',
+      },
+      microformat: { playerMicroformatRenderer: { publishDate: '2025-01-02' } },
+    };
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        write: async ([item]) => {
+          window.copiedShareCard = await item.getType('image/png');
+        },
+      },
+    });
+    const watch = document.querySelector('ytd-watch-flexy');
+    watch.setAttribute('video-id', 'BBBBBBBBBBB');
+    watch.insertAdjacentHTML('beforeend', '<ytd-watch-metadata><h1>Next video</h1></ytd-watch-metadata>');
+  }, channelId);
+  await page.addScriptTag({ path: youtube });
+
+  const launcher = page.getByRole('button', { name: 'Frametica tools', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Video share card' });
+  async function openCard() {
+    await launcher.click();
+    await page.getByRole('button', { name: 'Create share card' }).click();
+  }
+
+  await openCard();
+  const preview = dialog.getByRole('img', { name: 'Share card for 一段 YouTube 测试视频' });
+  await expect(preview).toHaveJSProperty('naturalWidth', 1200);
+  await expect(preview).toHaveJSProperty('naturalHeight', 1000);
+  const [red, green] = await preview.evaluate((image) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    return [...ctx.getImageData(700, 60, 1, 1).data];
+  });
+  expect(green).toBeGreaterThan(red + 100);
+  await dialog.getByRole('button', { name: 'Copy PNG' }).click();
+  await expect(dialog.getByText('PNG copied.')).toBeVisible();
+  expect(await page.evaluate(() => window.copiedShareCard.type)).toBe('image/png');
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    dialog.getByRole('button', { name: 'Download PNG' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('youtube-AAAAAAAAAAA-share.png');
+  const png = await readFile(await download.path());
+  expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+  expect(png.readUInt32BE(16)).toBe(1200);
+  expect(png.readUInt32BE(20)).toBe(1000);
+
+  await navigateYouTube(page, 'BBBBBBBBBBB');
+  await expect(dialog).toHaveCount(0);
+  await openCard();
+  await expect(dialog.getByRole('img', { name: 'Share card for Next video' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(launcher).toBeFocused();
+});
+
+test('YouTube can retry share card generation when the cover becomes available', async ({ page }) => {
+  await mockHost(page, new URL(youtubeUrl).origin);
+  let available = false;
+  await page.route('https://i.ytimg.com/vi/**', (route) =>
+    available
+      ? route.fulfill({
+          contentType: 'image/svg+xml',
+          headers: { 'access-control-allow-origin': '*' },
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"></svg>',
+        })
+      : route.abort(),
+  );
+  await page.goto(youtubeUrl);
+  await page.evaluate(() => {
+    window.ytInitialPlayerResponse = { videoDetails: { videoId: 'AAAAAAAAAAA', title: 'Shareable video' } };
+  });
+  await page.addScriptTag({ path: youtube });
+  await page.getByRole('button', { name: 'Frametica tools', exact: true }).click();
+  await page.getByRole('button', { name: 'Create share card' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Video share card' });
+  await expect(dialog.getByRole('alert')).toHaveText('The video cover is unavailable.');
+  await expect(dialog.getByRole('button', { name: 'Download PNG' })).toBeDisabled();
+  available = true;
+  await dialog.getByRole('button', { name: 'Retry' }).click();
+  await expect(dialog.getByRole('img', { name: 'Share card for Shareable video' })).toBeVisible();
+});

@@ -1,4 +1,4 @@
-declare const unsafeWindow: (Window & typeof globalThis) | undefined;
+import { embeddedYouTubeData, youtubePageWindow } from '../shared/youtube-page';
 
 interface YouTubePlayer extends HTMLElement {
   getOption?(module: string, key: string): unknown;
@@ -7,12 +7,8 @@ interface YouTubePlayer extends HTMLElement {
   getPlayerResponse?(): PlayerData | undefined;
 }
 
-export function playbackWindow() {
-  return typeof unsafeWindow === 'undefined' ? window : unsafeWindow;
-}
-
 function nativePlayer() {
-  return playbackWindow().document.getElementById('movie_player') as YouTubePlayer | null;
+  return youtubePageWindow().document.getElementById('movie_player') as YouTubePlayer | null;
 }
 
 export interface YouTubeCaptionTrack {
@@ -26,32 +22,6 @@ export interface YouTubeCaptionTrack {
 interface PlayerData {
   videoDetails?: { videoId?: string };
   captions?: { playerCaptionsTracklistRenderer?: { captionTracks?: unknown[] } };
-}
-
-function embeddedPlayerData(source: string): PlayerData | undefined {
-  const assignment = /(?:\bytInitialPlayerResponse|\["ytInitialPlayerResponse"\])\s*=\s*\{/.exec(source);
-  if (!assignment) return undefined;
-  const start = assignment.index + assignment[0].length - 1;
-  let depth = 0;
-  let quoted = false;
-  for (let index = start; index < source.length; index += 1) {
-    const char = source[index];
-    if (quoted && char === '\\') {
-      index += 1;
-      continue;
-    }
-    if (char === '"') quoted = !quoted;
-    if (quoted) continue;
-    if (char === '{') depth += 1;
-    if (char === '}' && --depth === 0) {
-      try {
-        return JSON.parse(source.slice(start, index + 1)) as PlayerData;
-      } catch {
-        return undefined;
-      }
-    }
-  }
-  return undefined;
 }
 
 function record(value: unknown) {
@@ -161,12 +131,12 @@ export async function loadTracks(mediaId: string, signal: AbortSignal) {
   for (const script of document.scripts) {
     const source = script.textContent;
     if (!source?.includes('ytInitialPlayerResponse')) continue;
-    const tracks = tracksFrom(embeddedPlayerData(source), mediaId);
+    const tracks = tracksFrom(embeddedYouTubeData<PlayerData>(source, 'ytInitialPlayerResponse'), mediaId);
     if (tracks?.length) return tracks;
   }
   const watch = new URL('/watch', location.origin);
   watch.searchParams.set('v', mediaId);
   const response = await fetch(watch, { signal });
   if (!response.ok) return [];
-  return tracksFrom(embeddedPlayerData(await response.text()), mediaId) ?? [];
+  return tracksFrom(embeddedYouTubeData<PlayerData>(await response.text(), 'ytInitialPlayerResponse'), mediaId) ?? [];
 }

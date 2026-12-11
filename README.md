@@ -19,6 +19,8 @@ In normal view, the right-edge box button peeks out and slides into view when ho
 
 **Web fullscreen** sits next to the native fullscreen control and fills the current browser viewport. Select it again or press **Esc** to return to the previous layout.
 
+Open **Frametica tools → Create share card** to preview a YouTube card with the video cover, channel banner and avatar, title, and available stats. **Copy PNG** and **Download PNG** export the same 1200 × 1000 image.
+
 ## Build and install
 
 Use Node.js 22.13 or later and the pnpm version pinned in `package.json`. The desktop browser targets for the built scripts are Chromium 111+ and Firefox 128+. [Tailwind CSS browser compatibility](https://tailwindcss.com/docs/compatibility#browser-support)

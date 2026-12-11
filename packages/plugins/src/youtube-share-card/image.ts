@@ -1,0 +1,234 @@
+import type { ShareCardDetails } from './metadata';
+import { readChannelBanner } from './metadata';
+
+function loadImage(url: string, signal: AbortSignal) {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    signal.throwIfAborted();
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+
+    function finish() {
+      clearTimeout(timeout);
+      signal.removeEventListener('abort', fail);
+      image.onload = image.onerror = null;
+    }
+    function fail() {
+      finish();
+      image.removeAttribute('src');
+      reject(new Error('Could not load a share card image.'));
+    }
+
+    const timeout = window.setTimeout(fail, 6000);
+    signal.addEventListener('abort', fail, { once: true });
+    image.onerror = fail;
+    image.onload = () => {
+      finish();
+      resolve(image);
+    };
+    image.src = url;
+  });
+}
+
+async function loadBanner(channelPath: string, signal: AbortSignal) {
+  if (signal.aborted) return undefined;
+  const request = new AbortController();
+  const cancel = () => request.abort();
+  const timeout = window.setTimeout(cancel, 5500);
+  signal.addEventListener('abort', cancel, { once: true });
+  try {
+    const url = await readChannelBanner(channelPath, request.signal);
+    return url ? await loadImage(url, request.signal) : undefined;
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timeout);
+    signal.removeEventListener('abort', cancel);
+  }
+}
+
+function drawCover(ctx: CanvasRenderingContext2D, image: HTMLImageElement, x: number, y: number, w: number, h: number) {
+  const scale = Math.max(w / image.naturalWidth, h / image.naturalHeight);
+  const width = w / scale;
+  const height = h / scale;
+  ctx.drawImage(image, (image.naturalWidth - width) / 2, (image.naturalHeight - height) / 2, width, height, x, y, w, h);
+}
+
+function rounded(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, radius: number) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+}
+
+const font = 'system-ui, "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif';
+const graphemes = new Intl.Segmenter();
+const words = new Intl.Segmenter(undefined, { granularity: 'word' });
+
+function fit(ctx: CanvasRenderingContext2D, text: string, width: number, suffix = '…') {
+  if (ctx.measureText(text).width <= width) return text;
+  let line = '';
+  for (const { segment } of graphemes.segment(text)) {
+    if (ctx.measureText(line + segment + suffix).width > width) break;
+    line += segment;
+  }
+  return line.trimEnd() + suffix;
+}
+
+function titleLines(ctx: CanvasRenderingContext2D, title: string, width: number) {
+  const text = title.replace(/\s+/g, ' ').trim();
+  let first = '';
+  for (const { segment } of words.segment(text)) {
+    if (ctx.measureText(first + segment).width > width) break;
+    first += segment;
+  }
+  first ||= fit(ctx, text, width, '');
+  const second = text.slice(first.length).trim();
+  return [first.trimEnd(), fit(ctx, second, width)];
+}
+
+function drawCard(
+  cover: HTMLImageElement,
+  avatar: HTMLImageElement | undefined,
+  banner: HTMLImageElement | undefined,
+  details: ShareCardDetails,
+) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1200;
+  canvas.height = 1000;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas rendering is unavailable.');
+
+  ctx.fillStyle = '#242028';
+  ctx.fillRect(0, 0, 1200, 1000);
+  ctx.save();
+  ctx.filter = 'blur(42px)';
+  drawCover(ctx, cover, -48, -48, 1296, 1096);
+  ctx.restore();
+  ctx.fillStyle = 'rgba(20, 15, 24, 0.68)';
+  ctx.fillRect(0, 0, 1200, 1000);
+
+  ctx.save();
+  rounded(ctx, 23, 23, 1154, 954, 30);
+  ctx.clip();
+  ctx.fillStyle = '#2e2330';
+  ctx.fillRect(23, 23, 1154, 132);
+  if (banner) {
+    drawCover(ctx, banner, 23, 23, 1154, 132);
+    const tint = ctx.createLinearGradient(23, 0, 1177, 0);
+    tint.addColorStop(0, 'rgba(20, 12, 20, 0.66)');
+    tint.addColorStop(0.61, 'rgba(20, 12, 20, 0.35)');
+    tint.addColorStop(1, 'rgba(20, 12, 20, 0.6)');
+    ctx.fillStyle = tint;
+    ctx.fillRect(23, 23, 1154, 132);
+  }
+  ctx.restore();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+  rounded(ctx, 23, 23, 1154, 954, 30);
+  ctx.stroke();
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(102, 99, 44, 0, Math.PI * 2);
+  ctx.clip();
+  if (avatar) {
+    drawCover(ctx, avatar, 58, 55, 88, 88);
+  } else {
+    ctx.fillStyle = '#513137';
+    ctx.fillRect(58, 55, 88, 88);
+    ctx.fillStyle = '#fff5f2';
+    ctx.font = `700 34px ${font}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(graphemes.segment(details.channel).containing(0)?.segment || '▶', 102, 99);
+  }
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
+  ctx.beginPath();
+  ctx.arc(102, 99, 44, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.textBaseline = 'middle';
+  ctx.font = `700 34px ${font}`;
+  ctx.fillStyle = '#fff';
+  ctx.fillText(fit(ctx, details.channel, 750), 170, details.date ? 84 : 99);
+  if (details.date) {
+    ctx.font = `500 23px ${font}`;
+    ctx.fillStyle = '#f4e9ee';
+    ctx.fillText(fit(ctx, details.date, 750), 170, 121);
+  }
+
+  ctx.fillStyle = '#ff0033';
+  rounded(ctx, 959, 79, 59, 40, 11);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.moveTo(983, 89);
+  ctx.lineTo(983, 109);
+  ctx.lineTo(1000, 99);
+  ctx.closePath();
+  ctx.fill();
+  ctx.font = `750 29px ${font}`;
+  ctx.fillText('YouTube', 1030, 100);
+
+  ctx.save();
+  rounded(ctx, 48, 172, 1104, 780, 23);
+  ctx.clip();
+  drawCover(ctx, cover, 48, 172, 1104, 621);
+  const shade = ctx.createLinearGradient(0, 668, 0, 793);
+  shade.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  shade.addColorStop(1, 'rgba(0, 0, 0, 0.86)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(48, 668, 1104, 125);
+
+  const chinese = /^zh\b/i.test(document.documentElement.lang);
+  const stats = [
+    details.views && `${details.views} ${chinese ? '播放' : 'views'}`,
+    details.likes && `${details.likes} ${chinese ? '点赞' : 'likes'}`,
+  ];
+  ctx.fillStyle = '#fff';
+  ctx.font = `600 24px ${font}`;
+  ctx.fillText(fit(ctx, stats.filter(Boolean).join('   ·   '), 800), 78, 756);
+  const badge = details.live ? (chinese ? '直播' : 'LIVE') : details.duration;
+  if (badge) {
+    const width = ctx.measureText(badge).width + 32;
+    ctx.fillStyle = details.live ? '#c6002e' : 'rgba(0, 0, 0, 0.75)';
+    rounded(ctx, 1122 - width, 735, width, 42, 9);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'right';
+    ctx.fillText(badge, 1106, 756);
+    ctx.textAlign = 'left';
+  }
+
+  ctx.fillStyle = '#fff8f3';
+  ctx.fillRect(48, 793, 1104, 159);
+  ctx.fillStyle = '#201922';
+  ctx.font = `700 36px ${font}`;
+  const [first, second] = titleLines(ctx, details.title, 1044);
+  ctx.fillText(first ?? '', 78, second ? 830 : 850);
+  if (second) ctx.fillText(second, 78, 873);
+  ctx.fillStyle = '#654f60';
+  ctx.font = `500 22px ${font}`;
+  ctx.fillText(details.link, 78, 923);
+  ctx.restore();
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.74)';
+  rounded(ctx, 48, 172, 1104, 780, 23);
+  ctx.stroke();
+  return canvas;
+}
+
+export async function renderShareCard(coverUrl: URL, details: ShareCardDetails, signal: AbortSignal) {
+  const [cover, avatar, banner] = await Promise.all([
+    loadImage(coverUrl.href, signal),
+    details.avatar ? loadImage(details.avatar, signal).catch(() => undefined) : undefined,
+    details.channelPath ? loadBanner(details.channelPath, signal) : undefined,
+  ]);
+  signal.throwIfAborted();
+  const canvas = drawCard(cover, avatar, banner, details);
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error('Could not encode the share card.'))),
+      'image/png',
+    );
+  });
+}

@@ -1,6 +1,6 @@
 import type { CaptionCue } from '@frametica/contracts';
 import { notifications } from '@frametica/core';
-import { playbackWindow } from './tracks';
+import { youtubePageWindow } from '../shared/youtube-page';
 import type { YouTubeCaptionTrack } from './tracks';
 
 type CaptionRequest = { video: string; language: string; kind: string };
@@ -73,7 +73,7 @@ function decode(source: unknown): CaptionCue[] {
 }
 
 export function watchPlaybackCaptions(currentVideo: () => string | undefined, signal: AbortSignal) {
-  const page = playbackWindow();
+  const page = youtubePageWindow();
   const changes = notifications();
   const cache = new Map<string, CaptionCue[]>();
   let videoInCache: string | undefined;
