@@ -17,7 +17,7 @@ export const youtubeFrameCapture = definePlugin({
     button.className = 'ytp-button frametica-player-button';
     button.dataset.frameticaCapture = '';
     button.setAttribute('aria-label', 'Capture video frame');
-    button.append(icon('camera', 30));
+    button.append(icon('camera', 24));
     const hideTooltip = playerTooltip(button, ctx.signal);
     const notice = element('span');
     notice.className = 'frametica-capture-feedback';

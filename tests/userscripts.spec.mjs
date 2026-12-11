@@ -305,8 +305,23 @@ test('YouTube keeps native speeds by default and prepends capture in the right c
   const capture = group.getByRole('button', { name: 'Capture video frame' });
   await expect(group.locator(':scope > :first-child')).toHaveAttribute('aria-label', 'Capture video frame');
   await expect(capture).toHaveClass(/\bytp-button\b/);
+  const webFullscreen = page.getByRole('button', { name: 'Web fullscreen', exact: true });
+  const iconBox = (button) =>
+    button.locator('svg').evaluate((svg) => {
+      const icon = svg.getBoundingClientRect();
+      const control = svg.parentElement.getBoundingClientRect();
+      return [icon.width, icon.height, icon.x - control.x, icon.y - control.y];
+    });
+  const nativeIcon = await iconBox(page.getByRole('button', { name: 'Full screen', exact: true }));
+  expect(await iconBox(capture)).toEqual(nativeIcon);
+  expect(await iconBox(webFullscreen)).toEqual(nativeIcon);
   await capture.hover();
-  await expect(page.locator('#movie_player .frametica-player-tooltip')).toHaveText('Capture video frame');
+  const tooltip = page.locator('#movie_player .frametica-player-tooltip');
+  await expect(tooltip).toHaveText('Capture video frame');
+  await expect(tooltip).toHaveCSS('opacity', '1');
+  await webFullscreen.hover();
+  await expect(tooltip).toHaveText('Web fullscreen');
+  await expect(tooltip).toHaveCSS('opacity', '1');
   await expect(page.locator('[data-frametica-toolbar]')).toHaveCount(0);
   await expect(page.locator('.ytp-left-controls button')).toHaveCount(1);
   await page.getByRole('button', { name: 'YouTube settings' }).click();
@@ -374,8 +389,30 @@ test('the Subtitle tab keeps the native timeline tabs and exports WebVTT', async
   await expect(subtitleTab).toHaveAttribute('aria-selected', 'false');
   await expect(original.getByText('First & second.', { exact: true })).toBeVisible();
   await expect(native.getByRole('tabpanel', { name: 'Subtitle' })).toBeHidden();
+  const close = native.getByRole('button', { name: 'Close native transcript' });
+  await close.click();
+  await expect(native.locator('[data-frametica-subtitle-panel]')).toHaveCount(0);
+  await page.evaluate(() => {
+    document.querySelector('#transcript').addEventListener(
+      'click',
+      () => {
+        const panel = document.querySelector('#native-transcript-panel');
+        const tabBar = panel.querySelector('[role="tablist"]');
+        const replacement = tabBar.cloneNode(true);
+        replacement.setAttribute('data-redrawn', '');
+        const observer = new MutationObserver(() => {
+          if (!panel.hasAttribute('data-frametica-subtitle-open')) return;
+          observer.disconnect();
+          tabBar.replaceWith(replacement);
+        });
+        observer.observe(panel, { attributeFilter: ['data-frametica-subtitle-open'] });
+      },
+      { once: true },
+    );
+  });
   await trigger.click();
   await page.getByRole('button', { name: 'View subtitles' }).click();
+  await expect(native.getByRole('tablist')).toHaveAttribute('data-redrawn', '');
   expect(await native.getAttribute('target-id')).toBeNull();
   const subtitlePane = native.getByRole('tabpanel', { name: 'Subtitle' });
   await expect(subtitleTab).toHaveAttribute('aria-selected', 'true');
@@ -396,7 +433,7 @@ test('the Subtitle tab keeps the native timeline tabs and exports WebVTT', async
   await expect(subtitlePane).toBeHidden();
   await transcriptTab.click();
   await expect(original.getByText('First & second.', { exact: true })).toBeVisible();
-  await native.getByRole('button', { name: 'Close native transcript' }).click();
+  await close.click();
   await expect(native.locator('[data-frametica-subtitle-panel]')).toHaveCount(0);
 });
 

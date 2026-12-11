@@ -75,7 +75,6 @@ export function mountSubtitleTab(
   }
 
   function select() {
-    tab.focus({ preventScroll: true });
     if (isActive()) return;
     previous = selectedNative() ?? null;
     if (previous) setSelected(previous, false);
@@ -83,6 +82,7 @@ export function mountSubtitleTab(
     panel.setAttribute('data-frametica-subtitle-open', '');
     host.hidden = false;
     render(true);
+    tab.focus({ preventScroll: true });
   }
 
   function deselect(update = true) {
@@ -134,9 +134,15 @@ export function mountSubtitleTab(
 
   return {
     select,
+    deselect: () => deselect(),
     attached: () => panel.contains(tab) && body.parentElement === panel,
     refresh() {
-      if (isActive() && selectedNative()) deselect();
+      if (!isActive()) return;
+      const selected = selectedNative();
+      if (selected) {
+        previous = selected;
+        setSelected(selected, false);
+      }
     },
     dispose() {
       deselect(false);

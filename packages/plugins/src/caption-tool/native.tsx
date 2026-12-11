@@ -268,6 +268,7 @@ export const captionTool = definePlugin({
         }
       | undefined;
     let pending: AbortController | undefined;
+    let subtitleSelection: Pick<Player, 'id' | 'mediaId'> | undefined;
     let toast: ReturnType<typeof createUiSurface> | undefined;
     let timer = 0;
     const style = document.createElement('style');
@@ -285,8 +286,15 @@ export const captionTool = definePlugin({
         player &&
         (transcript.current(player, true) ??
           (existing?.panel.isConnected && isExpandedPanel(existing.panel) ? existing.panel : undefined));
+      // YouTube may replace the native tab bar after expanding the panel.
+      if (
+        subtitleSelection &&
+        (subtitleSelection.mediaId !== player?.mediaId || subtitleSelection.id !== player?.id || (existing && !panel))
+      )
+        subtitleSelection = undefined;
       if (existing && existing.panel === panel && existing.host.isConnected && existing.tabs.attached()) {
         existing.tabs.refresh();
+        if (subtitleSelection) existing.tabs.select();
         return existing;
       }
       detach();
@@ -302,6 +310,7 @@ export const captionTool = definePlugin({
       body.append(host);
       const ui = createUiSurface(host);
       const tabs = mountSubtitleTab(panel, body, host, (active) => {
+        subtitleSelection = active ? player : undefined;
         ui.render(
           <SubtitlePane
             panel={panel}
@@ -328,6 +337,7 @@ export const captionTool = definePlugin({
           ui.dispose();
         },
       };
+      if (subtitleSelection) tabs.select();
       return mounted;
     }
 
@@ -344,7 +354,11 @@ export const captionTool = definePlugin({
           return;
         }
         await transcript.open(player, request.signal);
-        if (!request.signal.aborted && service.current()?.mediaId === player.mediaId) refresh()?.tabs.select();
+        const active = service.current();
+        if (!request.signal.aborted && active?.id === player.id && active.mediaId === player.mediaId) {
+          subtitleSelection = player;
+          refresh();
+        }
       } catch (error) {
         if (request.signal.aborted) return;
         toast?.dispose();
@@ -365,11 +379,25 @@ export const captionTool = definePlugin({
           ui.dispose();
           if (toast === ui) toast = undefined;
         }, 5500);
+      } finally {
+        if (pending === request) pending = undefined;
       }
     }
 
     const schedule = onNextFrame(refresh, ctx.signal);
     observeDocument(schedule, ctx.signal, ['visibility', 'hidden', 'video-id', 'aria-selected']);
+    document.addEventListener(
+      'click',
+      (event) => {
+        if (
+          event.isTrusted &&
+          event.target instanceof Element &&
+          event.target.closest('ytd-video-description-transcript-section-renderer button')
+        )
+          mounted?.tabs.deselect();
+      },
+      { capture: true, signal: ctx.signal },
+    );
     ctx.onDispose(service.watch(schedule));
     ctx.onDispose(() => {
       pending?.abort();

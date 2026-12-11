@@ -34,7 +34,7 @@ export const youtubeWebFullscreenButton = definePlugin({
         const label = active ? 'Exit web fullscreen' : 'Web fullscreen';
         button.setAttribute('aria-label', label);
         button.setAttribute('aria-pressed', String(active));
-        button.replaceChildren(icon(active ? 'minimize' : 'maximize', 30));
+        button.replaceChildren(icon(active ? 'minimize' : 'maximize', 24));
       }
       if (button.parentElement !== anchor.parentElement || button.nextElementSibling !== anchor) anchor.before(button);
     }

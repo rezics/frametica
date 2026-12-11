@@ -16,11 +16,10 @@ export const youtubeToolbarSlots = definePlugin({
     const style = element(
       'style',
       `
-      #movie_player .frametica-player-button { display: inline-grid; place-items: center; flex-shrink: 0; color: #fff; }
+      #movie_player .frametica-player-button { flex-shrink: 0; color: #fff; }
       #movie_player .frametica-player-button:disabled { opacity: .5; cursor: default; }
-      #movie_player .frametica-player-button svg { display: block; width: 30px; height: 30px; }
       #movie_player .frametica-player-button svg * { fill: none; }
-      #movie_player .frametica-player-tooltip { position: absolute; z-index: 1003; pointer-events: none; }
+      #movie_player .frametica-player-tooltip { position: absolute; z-index: 1003; opacity: 1; pointer-events: none; }
       #movie_player:not(.ytp-delhi-modern) .frametica-player-tooltip .ytp-tooltip-bottom-text {
         display: block; padding: 5px 9px; border-radius: 4px; background: #212121e6; color: #fff;
       }

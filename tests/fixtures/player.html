@@ -30,10 +30,17 @@
     }
     .ytp-button {
       border: 0;
+      padding: 0;
       color: #fff;
       background: transparent;
       width: 40px;
       height: 36px;
+    }
+    .ytp-right-controls .ytp-button > svg {
+      padding: 6px 8px;
+    }
+    .ytp-tooltip {
+      opacity: 0;
     }
     .ytp-settings-menu {
       width: 330px;
@@ -58,7 +65,9 @@
           </div>
           <div class="ytp-right-controls-right">
             <button type="button" class="ytp-size-button">Theater mode</button
-            ><button type="button" class="ytp-fullscreen-button">Full screen</button>
+            ><button type="button" class="ytp-fullscreen-button ytp-button" aria-label="Full screen">
+              <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"></svg>
+            </button>
           </div>
         </div>
       </div>
@@ -179,8 +188,10 @@
       document.querySelector('#fixture-transcript').hidden = !isTranscript;
       document.querySelector('#fixture-chapters').hidden = isTranscript;
     }
-    document.querySelector('#transcript-tab').addEventListener('click', () => showTranscript(true));
-    document.querySelector('#chapters-tab').addEventListener('click', () => showTranscript(false));
+    document.querySelector('#native-transcript-panel > #header').addEventListener('click', (event) => {
+      if (event.target.closest('#transcript-tab')) showTranscript(true);
+      if (event.target.closest('#chapters-tab')) showTranscript(false);
+    });
     document.querySelector('yt-search-input-view-model textarea').addEventListener('input', (event) => {
       const query = event.currentTarget.value.trim().toLowerCase();
       for (const row of document.querySelectorAll('transcript-segment-view-model')) {
