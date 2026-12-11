@@ -27,6 +27,7 @@ test('registry boundaries reject unusable manifests, code, CSS payloads and dupl
     { ...catalog(), schemaVersion: 2 },
     { ...catalog(), plugins: [pkg, pkg] },
     { ...catalog(), id: 'official' },
+    { ...catalog(), id: ' personal ' },
     { ...catalog(), id: '../official' },
     catalog({ ...pkg, version: '1.0.a' }),
     catalog({ ...pkg, theme: { ...pkg.theme, accent: 'url(https://example.org)' } }),
@@ -251,6 +252,36 @@ test('an offline theme keeps its installed palette across refresh failures, upgr
   await page.evaluate(() => window.api.manager.uninstall('lab/cobalt'));
   expect(await page.evaluate(() => window.api.prefs.get().appearance.skin)).toBe('auto');
   await expect(bar).toHaveCSS('--fm-brand', '#10a68c');
+});
+
+test('personal theme plugins use the same persistent version and rollback path as subscriptions', async ({ page }) => {
+  await prepare(page);
+  const bar = page.locator('[data-frametica-toolbar]');
+  const id = await page.evaluate(async (skin) => {
+    const { prefs, manager } = window.api;
+    const id = await manager.saveTheme('Blue', skin);
+    await prefs.update(({ appearance }) => ({ appearance: { ...appearance, skin: id } }));
+    return id;
+  }, pkg.theme);
+  expect(id).toMatch(/^personal\/theme-/);
+  expect((await item(page, id)).sourceId).toBe('personal');
+  await expect(bar).toHaveCSS('--fm-brand', '#4356ff');
+  const edit = (target, theme) =>
+    page.evaluate(([key, skin]) => window.api.manager.saveTheme('Custom', skin, key), [target, theme]);
+  await expect(edit('theme.neutral', pkg.theme)).rejects.toThrow('Not a personal theme');
+  await expect(edit(id, { ...pkg.theme, accent: 'red' })).rejects.toThrow('Invalid theme');
+  await edit(id, { ...pkg.theme, accent: '#153da0', style: 'bilibili' });
+  await expect(bar).toHaveCSS('--fm-brand', '#153da0');
+  await expect(bar).toHaveAttribute('data-skin', 'bilibili');
+  await page.reload();
+  await inject(page);
+  expect((await item(page, id)).version).toBe('1.0.1');
+  await page.evaluate((id) => window.api.manager.rollback(id), id);
+  await expect(bar).toHaveCSS('--fm-brand', '#4356ff');
+  expect((await item(page, id)).label).toBe('Blue');
+  await page.evaluate((id) => window.api.manager.uninstall(id), id);
+  await expect(bar).toHaveCSS('--fm-brand', '#10a68c');
+  expect(await item(page, id)).toBeUndefined();
 });
 
 test('dependency toggles suspend and restore portable commands, never reinstalling from an old settings file', async ({

@@ -83,6 +83,7 @@ function describeAccess(permissions: readonly string[] | undefined, t: Translate
 }
 
 function sourceLabel(plugin: PluginListing, t: Translate) {
+  if (plugin.sourceId === 'personal') return t('My themes · Local', '我的主题 · 本地');
   if (plugin.sourceId === 'official')
     return plugin.builtin
       ? t('Frametica · Built in', 'Frametica · 内置')

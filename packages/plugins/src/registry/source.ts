@@ -151,6 +151,22 @@ function parsePackage(raw: unknown): Package {
   };
 }
 
+export function personalTheme(label: string, theme: Theme, site: Site, existing?: Package) {
+  const randomId = () =>
+    'theme-' + Array.from(crypto.getRandomValues(new Uint32Array(3)), (value) => value.toString(36)).join('-');
+  const revision = existing ? Number(existing.version.split('.')[2]) + 1 : 0;
+  return parsePackage({
+    id: existing?.id ?? randomId(),
+    version: '1.0.' + revision,
+    label,
+    theme,
+    author: 'Local',
+    sites: [site],
+    description: 'Personal color theme for Frametica.',
+    zh: { label, description: '在此脚本上创建的自定义配色主题。' },
+  });
+}
+
 export function newer(a: string, b: string) {
   const old = b.split('.').map(Number);
   for (const [index, part] of a.split('.').entries()) {
@@ -165,9 +181,15 @@ function https(raw: unknown) {
     throw new Error('Use an HTTPS URL without credentials or a fragment.');
   return url.href;
 }
-function origin(raw: unknown): Origin {
+export const personal = { id: 'personal', name: 'My themes' };
+function origin(raw: unknown, installed = false): Origin {
   const { id, name, url } = record(raw);
-  return { id: key(id), name: text(name), url: url === undefined ? undefined : https(url) };
+  const sourceId = key(id);
+  if (sourceId === personal.id) {
+    if (!installed || url !== undefined) throw new Error('Reserved source ID.');
+    return personal;
+  }
+  return { id: sourceId, name: text(name), url: url === undefined ? undefined : https(url) };
 }
 
 export function parseSource(json: string, url?: string): Source {
@@ -243,10 +265,11 @@ export function readLibrary(raw: unknown, site: Site, report: (message: string) 
   for (const item of Array.isArray(data.installations) ? data.installations : []) {
     try {
       const entry = record(item);
-      const owner = origin(entry.origin);
+      const owner = origin(entry.origin, true);
       const pkg = parsePackage(entry.pkg);
       const previous = entry.previous ? parsePackage(entry.previous) : undefined;
       if (
+        (owner.id === personal.id && !pkg.theme) ||
         !pkg.sites.includes(site) ||
         (previous && (previous.id !== pkg.id || !previous.sites.includes(site) || !!previous.theme !== !!pkg.theme)) ||
         installations.some((x) => packageId(x.origin, x.pkg) === packageId(owner, pkg))

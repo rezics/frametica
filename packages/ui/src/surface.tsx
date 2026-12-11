@@ -20,7 +20,7 @@ const appearanceChanged = notifications();
 const skins = new Map<string, Skin>();
 let appearance: SurfaceAppearance = { theme: 'system', density: 'comfortable', skin: 'auto' };
 let platform = 'theme.neutral';
-let preview: { skin?: Skin; appearance: SurfaceAppearance } | undefined;
+const previews: { skin?: Skin; appearance: SurfaceAppearance }[] = [];
 
 export function registerSkin(id: string, skin: Skin) {
   if (skins.has(id)) throw new Error('Duplicate theme ' + id);
@@ -40,11 +40,12 @@ export function setAppearance(next: SurfaceAppearance, defaultTheme: string) {
 
 export function previewAppearance(skin: Skin | undefined, next: SurfaceAppearance) {
   const session = { skin, appearance: next };
-  preview = session;
+  previews.push(session);
   appearanceChanged.emit();
   return () => {
-    if (preview !== session) return;
-    preview = undefined;
+    const index = previews.indexOf(session);
+    if (index < 0) return;
+    previews.splice(index, 1);
     appearanceChanged.emit();
   };
 }
@@ -70,6 +71,7 @@ export function installUiTheme(shadow: ShadowRoot) {
   style.textContent = css;
   shadow.prepend(style);
   const update = () => {
+    const preview = previews.at(-1);
     const active = preview?.appearance ?? appearance;
     const skin = (preview ? preview.skin : skins.get(active.skin)) ?? skins.get(platform);
     const theme = active.theme === 'system' ? themeForPage(preferred.matches) : active.theme;

@@ -155,7 +155,7 @@ export function snapshot(
       author,
       version,
       sites,
-      source: origin.name,
+      source: origin.id === 'personal' && settings.appearance.language === 'zh' ? '我的主题' : origin.name,
       sourceId: origin.id,
       status: !sites.includes(site)
         ? 'unsupported'

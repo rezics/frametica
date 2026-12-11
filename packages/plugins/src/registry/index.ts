@@ -14,7 +14,7 @@ import { normalizePreferences, record } from '../preferences';
 import { retainCommandKeys, versionChange } from './migration';
 import { createCatalog, plan, snapshot } from './catalog';
 import { platformTheme, themeCatalog } from './themes';
-import { loadSource, packageId, readLibrary } from './source';
+import { loadSource, packageId, personal, personalTheme, readLibrary } from './source';
 import type { Library, Source } from './source';
 
 interface Config {
@@ -173,6 +173,22 @@ export function startPlatform({ site, version, services, features, stored, write
   const manager: PluginManager = {
     get: () => currentSnapshot,
     watch: managerChanged.watch,
+    async saveTheme(label, theme, id) {
+      let saved = '';
+      await commit(() => {
+        const existing = id === undefined ? undefined : current.catalog.get(id)?.installation;
+        if (id !== undefined && existing?.origin.id !== personal.id) throw new Error('Not a personal theme.');
+        const pkg = personalTheme(label, theme, site, existing?.pkg);
+        saved = packageId(personal, pkg);
+        const installation = { origin: personal, pkg, previous: existing?.pkg };
+        const list = current.library.installations;
+        const installations = existing
+          ? list.map((item) => (item === existing ? installation : item))
+          : [...list, installation];
+        return { library: { ...current.library, installations }, check: saved };
+      });
+      return saved;
+    },
     async addSource(input) {
       const next = await loadSource(input);
       await commit(() => {

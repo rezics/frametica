@@ -88,6 +88,7 @@ export interface ManagerSnapshot {
 export interface PluginManager {
   get(this: void): ManagerSnapshot;
   watch(this: void, listener: () => void): Dispose;
+  saveTheme(label: string, theme: Theme, id?: string): Promise<string>;
   addSource(url: string): Promise<void>;
   refreshSource(id: string): Promise<void>;
   enableSource(id: string, enabled: boolean): Promise<void>;
