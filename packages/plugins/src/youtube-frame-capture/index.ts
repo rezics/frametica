@@ -1,23 +1,22 @@
-import { captureCommand, players } from '@frametica/contracts';
+import { frameGallery, players } from '@frametica/contracts';
 import { definePlugin } from '@frametica/core';
 import { element, observeDocument, onNextFrame } from '../shared/dom';
-import { downloadBlob, frameFilename } from '../shared/download';
 import { icon } from '../shared/icons';
 import { youtubeControls } from '../youtube-toolbar-slots';
 
 export const youtubeFrameCapture = definePlugin({
   id: 'youtube-frame-capture',
-  requires: [captureCommand, players, youtubeControls],
+  requires: [frameGallery, players, youtubeControls],
   activate(ctx) {
     const service = ctx.get(players);
-    const capture = ctx.get(captureCommand);
+    const gallery = ctx.get(frameGallery);
     const slots = ctx.get(youtubeControls);
     const button = element('button');
     button.type = 'button';
     button.className = 'ytp-button frametica-capture';
     button.dataset.frameticaCapture = '';
-    button.setAttribute('aria-label', 'Save video frame');
-    button.dataset.tooltipTitle = button.title = 'Save video frame';
+    button.setAttribute('aria-label', 'Capture video frame');
+    button.dataset.tooltipTitle = button.title = 'Capture video frame';
     button.append(icon('camera', 24));
     const notice = element('span');
     notice.className = 'frametica-capture-feedback';
@@ -65,8 +64,7 @@ export const youtubeFrameCapture = definePlugin({
           return !ctx.signal.aborted && current?.id === player.id && current.mediaId === player.mediaId;
         };
         try {
-          const png = await capture(player.id);
-          if (sameVideo()) downloadBlob(png, frameFilename());
+          await gallery.capture(player.id);
         } catch (error) {
           if (sameVideo()) {
             notice.textContent = error instanceof Error ? error.message : 'Could not save this frame.';

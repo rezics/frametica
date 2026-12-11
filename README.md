@@ -9,6 +9,8 @@ Frametica is a local browser toolkit for changing video playback speed, saving a
 
 To use both scripts together, the default preset excludes `https://www.youtube.com/*`. Each preset has its own settings, also available via the **Frametica settings** userscript menu. The generic toolbar starts with a `0.25×` speed step. Frame capture is available when the browser allows reading the current frame.
 
+The camera opens a screenshot gallery at the top right with the newest capture first. Each entry has save, copy, and remove controls. Select its timestamp to seek. **Save all** downloads one ZIP of the original PNGs and **Discard all** clears the list.
+
 On YouTube, **Settings → Playback speed** opens the native speed controls by default. **Advanced Mode** at the bottom opens a vertical list where you can apply, add, and remove speeds. Select **+**, type a speed, and press **Enter** to save it. **Esc** cancels the entry. Saved values survive reloads. Choose **Advanced** under **Default playback speed panel** in Frametica settings to open the vertical list directly. Playback at a saved speed depends on browser and player support.
 
 The subtitle widget exports the active YouTube transcript as WebVTT. It uses the language selected in YouTube's transcript panel and estimates cue end times from adjacent starts when the transcript supplies only start times. Videos with a usable YouTube transcript support this export. [YouTube transcript help](https://support.google.com/youtube/answer/15930243)
@@ -35,6 +37,8 @@ pnpm test
 ```
 
 `pnpm check` runs Oxfmt, type-aware Oxlint, and TypeScript. Run `pnpm format` to apply formatting. The browser tests check for uncaught exceptions and Frametica error logs while exercising video fixtures, including the settings theme and keyboard focus, the tool launcher's hover, and the player display modes. Set `FRAMETICA_BROWSER_CHANNEL=chrome` to use an installed Chrome instead of Playwright's Chromium.
+
+Use BrowserOS Neo for interactive browser debugging. Prefer its registered MCP tools. To connect directly, set `FRAMETICA_NEO_URL` to the local URL shown in Neo and run `pnpm neo list`. Run `pnpm neo run .temp/neo-arguments.json` to send a JSON argument file containing the `code` field. Use a task-owned browser tab for live checks and keep the Playwright fixture suite for regression tests.
 
 ## Plugins and presets
 

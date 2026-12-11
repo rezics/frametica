@@ -104,8 +104,12 @@ test('generic build adjusts playback, exports a PNG, and reports unreadable fram
   await floating.getByRole('button', { name: 'Reset speed' }).click();
   await expect(page.locator('video')).toHaveJSProperty('playbackRate', 1);
 
-  const screenshot = floating.getByRole('button', { name: 'Save video frame' });
-  const [download] = await Promise.all([page.waitForEvent('download'), screenshot.click()]);
+  const screenshot = floating.getByRole('button', { name: 'Capture video frame' });
+  await screenshot.click();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Save screenshot', exact: true }).click(),
+  ]);
   const png = await readFile(await download.path());
   expect(download.suggestedFilename()).toMatch(/^frametica-.*\.png$/);
   expect(png.subarray(1, 4).toString()).toBe('PNG');
@@ -135,13 +139,13 @@ test('settings toggle only the dependent UI, roll back failed writes, and persis
   await dialog.getByRole('switch', { name: 'Video screenshots' }).click();
   await save.click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Save video frame' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Capture video frame' })).toHaveCount(0);
 
   await page.reload();
   await page.addScriptTag({ path: generic });
   await page.getByRole('button', { name: 'Increase speed' }).click();
   await expect(page.locator('video')).toHaveJSProperty('playbackRate', 1.5);
-  await expect(page.getByRole('button', { name: 'Save video frame' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Capture video frame' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Frametica settings' }).click();
   await dialog.getByRole('button', { name: 'Tools', exact: true }).click();
   await page.evaluate(() => {
@@ -153,12 +157,81 @@ test('settings toggle only the dependent UI, roll back failed writes, and persis
   await dialog.getByRole('switch', { name: 'Video screenshots' }).click();
   await save.click();
   await expect(dialog.getByRole('alert')).toHaveText('Could not save settings.');
-  await expect(page.getByRole('button', { name: 'Save video frame', includeHidden: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Capture video frame', includeHidden: true })).toHaveCount(0);
   await page.evaluate(() => {
     window.GM_setValue = window.savedGMSet;
   });
   await save.click();
-  await expect(page.getByRole('button', { name: 'Save video frame' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Capture video frame' })).toBeEnabled();
+});
+
+test('the gallery keeps newest screenshots first and supports seek, copy, remove and batch saving', async ({
+  page,
+}) => {
+  await mockHost(page, new URL(youtubeUrl).origin);
+  await mockThumbnails(page);
+  await page.goto(youtubeUrl);
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        write: async (items) => {
+          const png = await items[0].getType('image/png');
+          window.copiedScreenshotSize = png.size;
+        },
+      },
+    }),
+  );
+  await page.addScriptTag({ path: youtube });
+  const capture = page.getByRole('button', { name: 'Capture video frame', exact: true });
+  await expect(capture).toBeEnabled();
+  const video = page.locator('video');
+  await video.evaluate((element) => {
+    let timeline = 0;
+    Object.defineProperty(element, 'currentTime', {
+      get: () => timeline,
+      set: (seconds) => {
+        timeline = seconds;
+      },
+    });
+  });
+  async function seek(time) {
+    await video.evaluate((element, seconds) => {
+      element.currentTime = seconds;
+    }, time);
+  }
+  await seek(0.15);
+  await capture.click();
+  const panel = page.getByRole('region', { name: 'Screenshots' });
+  const frames = panel.getByRole('listitem');
+  await expect(frames).toHaveCount(1);
+  await seek(0.65);
+  await capture.click();
+  await expect(frames).toHaveCount(2);
+  await expect(frames.first().getByRole('button', { name: 'Jump to 0:00.65', exact: true })).toBeVisible();
+  await expect(frames.last().getByRole('button', { name: 'Jump to 0:00.15', exact: true })).toBeVisible();
+  expect((await panel.boundingBox()).y).toBe(16);
+  await frames.last().getByRole('button', { name: 'Jump to 0:00.15', exact: true }).click();
+  await expect.poll(() => video.evaluate((element) => element.currentTime)).toBeCloseTo(0.15, 2);
+  await frames.first().getByRole('button', { name: 'Copy screenshot', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.copiedScreenshotSize ?? 0)).toBeGreaterThan(0);
+  await panel.getByRole('button', { name: 'Collapse screenshots' }).click();
+  await page.getByRole('button', { name: 'Show screenshots' }).click();
+  const [archive] = await Promise.all([
+    page.waitForEvent('download'),
+    panel.getByRole('button', { name: 'Save all', exact: true }).click(),
+  ]);
+  expect(archive.suggestedFilename()).toBe('frametica-screenshots.zip');
+  const zip = await readFile(await archive.path());
+  const count = zip.readUInt16LE(zip.length - 12);
+  expect(count).toBe(2);
+  expect(zip.readUInt32LE(0)).toBe(0x04034b50);
+  const nameLength = zip.readUInt16LE(26);
+  expect(zip.subarray(30, 30 + nameLength).toString()).toMatch(/-2\.png$/);
+  expect(zip.subarray(31 + nameLength, 34 + nameLength).toString()).toBe('PNG');
+  await frames.first().getByRole('button', { name: 'Remove screenshot', exact: true }).click();
+  await expect(frames).toHaveCount(1);
+  await panel.getByRole('button', { name: 'Discard all', exact: true }).click();
+  await expect(panel).toHaveCount(0);
 });
 
 test('YouTube keeps native speeds by default and prepends capture in the right controls', async ({ page }) => {
@@ -167,8 +240,8 @@ test('YouTube keeps native speeds by default and prepends capture in the right c
   await page.goto(youtubeUrl);
   await page.addScriptTag({ path: youtube });
   const group = page.locator('.ytp-right-controls-left');
-  const capture = group.getByRole('button', { name: 'Save video frame' });
-  await expect(group.locator(':scope > :first-child')).toHaveAttribute('aria-label', 'Save video frame');
+  const capture = group.getByRole('button', { name: 'Capture video frame' });
+  await expect(group.locator(':scope > :first-child')).toHaveAttribute('aria-label', 'Capture video frame');
   await expect(capture).toHaveClass(/\bytp-button\b/);
   await expect(page.locator('[data-frametica-toolbar]')).toHaveCount(0);
   await expect(page.locator('.ytp-left-controls button')).toHaveCount(1);
@@ -180,15 +253,24 @@ test('YouTube keeps native speeds by default and prepends capture in the right c
   await expect(editor).toBeHidden();
   const more = page.getByRole('button', { name: 'Advanced Mode', exact: true });
   const button = await more.boundingBox();
+  const popup = page.locator('#native-player-settings');
+  const normalSize = await popup.boundingBox();
   expect(button.height).toBeGreaterThanOrEqual(48);
-  expect(button.width).toBeGreaterThan((await page.locator('#native-player-settings').boundingBox()).width * 0.85);
+  expect(button.width).toBeGreaterThan(normalSize.width * 0.85);
   await more.click();
   await expect(editor).toBeVisible();
   await expect(native).toBeHidden();
+  const back = editor.getByRole('button', { name: 'Native Mode', exact: true });
+  await expect(back).toHaveClass(/frametica-speed-mode-button/);
+  expect((await back.boundingBox()).height).toBe(button.height);
+  await expect.poll(async () => (await popup.boundingBox()).width).toBeLessThan(normalSize.width - 40);
+  await expect.poll(async () => (await popup.boundingBox()).height).toBeGreaterThan(normalSize.height + 40);
+  await expect(popup).toHaveCSS('transition-property', 'width, height');
   await editor.getByRole('button', { name: 'Play at 3×', exact: true }).click();
   await expect(page.locator('video')).toHaveJSProperty('playbackRate', 3);
-  await editor.getByRole('button', { name: 'Native Mode' }).click();
+  await back.click();
   await expect(native).toBeVisible();
+  await expect.poll(async () => (await popup.boundingBox()).width).toBeCloseTo(normalSize.width);
   await page.getByRole('button', { name: 'Back to previous menu' }).click();
   await expect(editor).toBeHidden();
   await expect(page.getByRole('button', { name: 'Quality' })).toBeVisible();
@@ -510,7 +592,7 @@ test('advanced default and custom speeds persist, while disabling restores nativ
   await expect(editor).toHaveCount(0);
   await expect(page.getByRole('slider', { name: 'YouTube speed slider' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Advanced Mode' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Save video frame' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Capture video frame' })).toBeVisible();
 });
 
 test('settings and the box launcher share a theme, and Escape restores the settings trigger', async ({ page }) => {

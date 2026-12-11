@@ -9,7 +9,3 @@ export function downloadBlob(blob: Blob, filename: string) {
     window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
   }
 }
-
-export function frameFilename() {
-  return `frametica-${new Date().toISOString().replace(/[:.]/g, '-')}.png`;
-}

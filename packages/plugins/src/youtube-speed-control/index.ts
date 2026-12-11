@@ -2,39 +2,46 @@ import { players, preferences, speedCommand, speedPresets } from '@frametica/con
 import { definePlugin } from '@frametica/core';
 import { element, observeDocument, onNextFrame } from '../shared/dom';
 import { youtubeControls } from '../youtube-toolbar-slots';
-import { createSpeedList } from './speed-list';
+import { createSpeedList, speedModeButton } from './speed-list';
 
 const nativeFooterHeight = 64;
 const styles = `
-#movie_player [data-frametica-speed-mode] { min-height: var(--frametica-speed-height, 0); }
+#movie_player [data-frametica-speed-mode] { min-height: var(--frametica-speed-height, 0);
+  height: var(--frametica-speed-height, auto) !important; width: var(--frametica-speed-width, auto) !important; }
+#movie_player [data-frametica-speed-motion] { transition: width 200ms ease, height 200ms ease; }
+@media (prefers-reduced-motion: reduce) { #movie_player [data-frametica-speed-motion] { transition: none; } }
 #movie_player [data-frametica-speed-mode="advanced"] > [data-frametica-native-speed] { display: none !important; }
 #movie_player .frametica-speed-list[hidden], #movie_player .frametica-speed-switch[hidden],
 #movie_player .frametica-speed-toolbar > [hidden] { display: none !important; }
 #movie_player .frametica-speed-switch { box-sizing: border-box; height: ${nativeFooterHeight}px; padding: 8px 12px; }
-#movie_player .frametica-speed-switch button { box-sizing: border-box; display: flex; align-items: center;
+#movie_player .frametica-speed-mode-button { box-sizing: border-box; display: flex; align-items: center;
   justify-content: space-between; gap: 16px; width: 100%; height: 48px; padding: 0 16px;
   border-radius: 24px; background: #ffffff1a; color: inherit; text-align: start;
   font: inherit; font-size: 14px; font-weight: 600; opacity: 1; }
-#movie_player .frametica-speed-switch button:hover { background: #ffffff33; }
-#movie_player .frametica-speed-switch .frametica-speed-arrow { flex: none; width: 8px; height: 8px;
+#movie_player .frametica-speed-mode-button[data-direction="back"] { justify-content: flex-start; }
+#movie_player .frametica-speed-mode-button:hover { background: #ffffff33; }
+#movie_player .frametica-speed-arrow { flex: none; width: 8px; height: 8px;
   margin-inline-end: 3px; border: solid currentColor; border-width: 2px 2px 0 0; transform: rotate(45deg); }
-#movie_player .frametica-speed-list button { min-width: 28px; width: auto;
-  height: 28px; padding: 0 8px; color: inherit; background: transparent; border-radius: 5px; font: inherit; }
-#movie_player .frametica-speed-list button:hover { background: #ffffff22; }
+#movie_player [data-direction="back"] .frametica-speed-arrow { transform: rotate(225deg); }
+#movie_player .frametica-speed-list button:not(.frametica-speed-mode-button) { min-width: 36px; width: auto;
+  height: 36px; padding: 0 12px; color: inherit; background: #ffffff1a; border-radius: 18px; font: inherit;
+  font-size: 14px; opacity: 1; }
+#movie_player .frametica-speed-list button:not(.frametica-speed-mode-button):hover { background: #ffffff33; }
 #movie_player .frametica-speed-list :focus-visible, #movie_player .frametica-speed-switch :focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
-#movie_player .frametica-speed-list { box-sizing: border-box; padding: 3px 12px 7px; color: #fff; font: inherit; }
+#movie_player .frametica-speed-list { box-sizing: border-box; padding: 8px 12px 12px; color: #fff; font: inherit; }
 #movie_player .frametica-speed-list [role="status"]:not(:empty) { min-height: 1em; margin-top: 3px; color: #ffb4ab; }
-#movie_player .frametica-speed-list ul { padding: 0; margin: 3px 0 6px; list-style: none;
-  max-height: 116px; min-height: 30px; overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; }
-#movie_player .frametica-speed-list li { display: flex; align-items: center; gap: 3px; margin-bottom: 1px; }
+#movie_player .frametica-speed-list ul { padding: 0; margin: 6px 0; list-style: none;
+  max-height: max(42px, calc(var(--frametica-speed-height, 300px) - 148px)); min-height: 36px;
+  overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+#movie_player .frametica-speed-list li { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
 #movie_player .frametica-speed-list .frametica-speed-select { flex: 1; text-align: start; }
 #movie_player .frametica-speed-list .frametica-speed-select[aria-pressed="true"] { font-weight: 700; background: #ffffff30; }
 #movie_player .frametica-speed-list .frametica-speed-remove { display: grid; place-items: center; }
-#movie_player .frametica-speed-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+#movie_player .frametica-speed-toolbar { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 8px; }
 #movie_player .frametica-speed-toolbar .frametica-speed-add { display: grid; place-items: center; }
 #movie_player .frametica-speed-toolbar form { width: 5.75em; }
-#movie_player .frametica-speed-list input { box-sizing: border-box; min-width: 0; width: 100%; height: 28px; padding: 3px 7px;
-  color: inherit; border: 1px solid #ffffff55; border-radius: 5px; background: transparent; font: inherit; appearance: textfield; }
+#movie_player .frametica-speed-list input { box-sizing: border-box; min-width: 0; width: 100%; height: 36px; padding: 3px 10px;
+  color: inherit; border: 1px solid #ffffff55; border-radius: 18px; background: #ffffff1a; font: inherit; appearance: textfield; }
 #movie_player .frametica-speed-list input::-webkit-inner-spin-button { appearance: none; }
 `;
 
@@ -49,16 +56,12 @@ export const youtubeSpeedControl = definePlugin({
     const presets = ctx.get(speedPresets);
     const footer = element('div');
     footer.className = 'frametica-speed-switch';
-    const more = element('button', 'Advanced Mode');
-    more.className = 'ytp-button';
-    more.type = 'button';
-    const arrow = element('span');
-    arrow.className = 'frametica-speed-arrow';
-    arrow.setAttribute('aria-hidden', 'true');
-    more.append(arrow);
+    const more = speedModeButton('Advanced Mode', 'forward');
     footer.append(more);
     let mode: 'native' | 'advanced' = settings.get().speedPanel;
-    let active: { native: HTMLElement; shell: HTMLElement; popup: HTMLElement } | undefined;
+    let active:
+      | { native: HTMLElement; shell: HTMLElement; popup: HTMLElement; width: number; height: number }
+      | undefined;
     let preferred = mode;
     const list = createSpeedList(
       presets,
@@ -75,8 +78,12 @@ export const youtubeSpeedControl = definePlugin({
     const style = element('style', styles);
     document.head.append(style);
 
-    function setMode(next: typeof mode) {
+    function setMode(next: typeof mode, animate = true) {
       if (!active) return;
+      if (animate && mode !== next) {
+        active.shell.dataset.frameticaSpeedMotion = '';
+        active.popup.dataset.frameticaSpeedMotion = '';
+      }
       mode = next;
       if (mode === 'native') list.dismissEditor();
       footer.hidden = mode === 'advanced';
@@ -87,14 +94,19 @@ export const youtubeSpeedControl = definePlugin({
 
     function sizeShell() {
       if (!active) return;
-      const contentHeight = Number.parseFloat(active.shell.style.height);
-      const minimum = Number.isFinite(contentHeight)
-        ? `${mode === 'native' ? contentHeight + nativeFooterHeight : Math.max(240, contentHeight)}px`
-        : '';
+      const nativeHeight = (Number.parseFloat(active.shell.style.height) || active.height) + nativeFooterHeight;
+      const nativeWidth = Number.parseFloat(active.shell.style.width) || active.width;
+      const height =
+        mode === 'native'
+          ? nativeHeight
+          : Math.min(Math.max(nativeHeight + 74, 288), Math.max(nativeHeight + 24, window.innerHeight - 100));
+      const width = mode === 'native' ? nativeWidth : Math.max(nativeWidth - 56, Math.min(240, nativeWidth));
       for (const node of [active.shell, active.popup]) {
-        if (node.style.getPropertyValue('--frametica-speed-height') !== minimum) {
-          if (minimum) node.style.setProperty('--frametica-speed-height', minimum);
-          else node.style.removeProperty('--frametica-speed-height');
+        for (const [name, value] of [
+          ['--frametica-speed-height', `${height}px`],
+          ['--frametica-speed-width', `${width}px`],
+        ] as const) {
+          if (node.style.getPropertyValue(name) !== value) node.style.setProperty(name, value);
         }
       }
     }
@@ -107,7 +119,9 @@ export const youtubeSpeedControl = definePlugin({
       active.native.removeAttribute('data-frametica-native-speed');
       for (const node of [active.shell, active.popup]) {
         node.removeAttribute('data-frametica-speed-mode');
+        node.removeAttribute('data-frametica-speed-motion');
         node.style.removeProperty('--frametica-speed-height');
+        node.style.removeProperty('--frametica-speed-width');
       }
       active = undefined;
     }
@@ -124,11 +138,17 @@ export const youtubeSpeedControl = definePlugin({
       const defaultMode = settings.get().speedPanel;
       if (native !== active?.native || footer.parentElement !== shell || list.panel.parentElement !== shell) {
         restore();
-        active = { native, shell, popup };
+        active = {
+          native,
+          shell,
+          popup,
+          width: popup.getBoundingClientRect().width,
+          height: shell.getBoundingClientRect().height,
+        };
         native.dataset.frameticaNativeSpeed = '';
         native.after(footer, list.panel);
         preferred = defaultMode;
-        setMode(defaultMode);
+        setMode(defaultMode, false);
       } else if (preferred !== defaultMode) {
         preferred = defaultMode;
         setMode(defaultMode);

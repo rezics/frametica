@@ -6,6 +6,7 @@
   "exports": {
     "./caption-tool": "./src/caption-tool/native.tsx",
     "./floating-tools": "./src/floating-tools/index.tsx",
+    "./frame-gallery-view": "./src/frame-gallery-view/index.tsx",
     "./settings-panel": "./src/settings-panel/index.tsx",
     "./settings-tool": "./src/settings-tool/index.tsx",
     "./thumbnail-tool": "./src/thumbnail-tool/index.tsx",

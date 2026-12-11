@@ -5,6 +5,19 @@ import { icon } from '../shared/icons';
 
 type Presets = typeof speedPresets extends Capability<infer Value> ? Value : never;
 
+export function speedModeButton(label: string, direction: 'forward' | 'back') {
+  const button = element('button', label);
+  button.type = 'button';
+  button.className = 'ytp-button frametica-speed-mode-button';
+  button.dataset.direction = direction;
+  const arrow = element('span');
+  arrow.className = 'frametica-speed-arrow';
+  arrow.setAttribute('aria-hidden', 'true');
+  if (direction === 'back') button.prepend(arrow);
+  else button.append(arrow);
+  return button;
+}
+
 export function createSpeedList(presets: Presets, apply: (speed: number) => void, nativeMode: () => void) {
   const panel = element('div');
   panel.className = 'frametica-speed-list';
@@ -13,9 +26,7 @@ export function createSpeedList(presets: Presets, apply: (speed: number) => void
   const list = element('ul');
   list.setAttribute('aria-label', 'Saved playback speeds');
   const buttons = new Map<number, { row: HTMLLIElement; select: HTMLButtonElement; remove: HTMLButtonElement }>();
-  const back = element('button', '‹ Native Mode');
-  back.className = 'ytp-button frametica-speed-native';
-  back.type = 'button';
+  const back = speedModeButton('Native Mode', 'back');
   back.addEventListener('click', nativeMode);
   const toolbar = element('div');
   toolbar.className = 'frametica-speed-toolbar';
@@ -34,10 +45,10 @@ export function createSpeedList(presets: Presets, apply: (speed: number) => void
   add.setAttribute('aria-label', 'Add speed');
   add.append(icon('plus', 16));
   form.append(input);
-  toolbar.append(back, add, form);
+  toolbar.append(add, form);
   const status = element('div');
   status.setAttribute('role', 'status');
-  panel.append(toolbar, list, status);
+  panel.append(back, toolbar, list, status);
   let saving = false;
   let activeRate = 1;
 

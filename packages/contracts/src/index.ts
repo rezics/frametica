@@ -6,8 +6,11 @@ export interface Player {
   readonly mediaId: string;
   readonly root: HTMLElement;
   readonly rate: number;
+  readonly time: number;
   readonly canCapture: boolean;
   setRate(rate: number): number;
+  seek(time: number): void;
+  linkAt?(time: number): URL;
   capture(): Promise<Blob>;
 }
 
@@ -101,6 +104,25 @@ export const speedLimits = { min: 0.25, max: 4 } as const;
 export const speedCommand =
   capability<(playerId: string, operation: 'up' | 'down' | 'reset' | number) => number>('playback.speed');
 export const captureCommand = capability<(playerId: string) => Promise<Blob>>('capture.frame');
+export interface CapturedFrame {
+  readonly id: number;
+  readonly time: number;
+  readonly blob: Blob;
+  readonly filename: string;
+  readonly mediaId: string;
+  readonly playerId: string;
+  readonly link?: URL;
+}
+
+export const frameGallery = capability<{
+  capture(playerId: string): Promise<void>;
+  frames(this: void): readonly CapturedFrame[];
+  watch(this: void, listener: () => void): Dispose;
+  remove(id: number): void;
+  clear(this: void): void;
+  canJump(frame: CapturedFrame): boolean;
+  jump(frame: CapturedFrame): void;
+}>('capture.gallery');
 export const speedPresets = capability<{
   list(): readonly number[];
   add(rate: number): Promise<void>;

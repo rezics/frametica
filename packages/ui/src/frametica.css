@@ -72,6 +72,13 @@
   display: none !important;
 }
 
+:host([data-frametica-frame-gallery]) {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 2147483050;
+}
+
 :host([data-frametica-tools]) {
   position: fixed;
   right: 0;
