@@ -1,4 +1,5 @@
 import type { Player } from '@frametica/contracts';
+import type { ShareCardDetails } from '../shared/share-card/image';
 import { embeddedYouTubeData, youtubePageWindow } from '../shared/youtube-page';
 
 interface PlayerResponse {
@@ -19,19 +20,6 @@ interface PlayerResponse {
       liveBroadcastDetails?: { isLiveNow?: boolean };
     };
   };
-}
-
-export interface ShareCardDetails {
-  title: string;
-  channel: string;
-  channelPath?: string;
-  date?: string;
-  avatar?: string;
-  duration?: string;
-  live: boolean;
-  views?: string;
-  likes?: string;
-  link: string;
 }
 
 function durationLabel(value: number) {
@@ -84,7 +72,7 @@ export function readShareCardDetails(player: Player): ShareCardDetails | undefin
   return {
     title,
     channel,
-    channelPath,
+    banner: channelPath ? (signal) => readChannelBanner(channelPath, signal) : undefined,
     date: text('#info-strings') || /^(\d{4}-\d{2}-\d{2})/.exec(format?.publishDate ?? format?.uploadDate ?? '')?.[1],
     avatar: avatar?.currentSrc || avatar?.src,
     duration: durationLabel(duration),
@@ -107,7 +95,7 @@ interface ChannelData {
   };
 }
 
-export async function readChannelBanner(channelPath: string, signal: AbortSignal) {
+async function readChannelBanner(channelPath: string, signal: AbortSignal) {
   const response = await fetch(channelPath, { signal, mode: 'same-origin' });
   if (!response.ok) return undefined;
   const header = embeddedYouTubeData<ChannelData>(await response.text(), 'ytInitialData')?.header;

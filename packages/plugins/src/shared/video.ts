@@ -2,8 +2,11 @@ import type { Player, PlayerService } from '@frametica/contracts';
 import { notifications } from '@frametica/core';
 import { observeDocument, onNextFrame } from './dom';
 
+// Some players expose transport controls on a custom element, but cannot be drawn to a canvas.
+export type PlaybackElement = HTMLElement & Pick<HTMLVideoElement, 'currentTime' | 'playbackRate'>;
+
 interface VideoTarget {
-  video: HTMLVideoElement;
+  video: PlaybackElement;
   root: HTMLElement;
   mediaId: string;
   linkAt?: (time: number) => URL;
@@ -41,11 +44,11 @@ export function observePlayer(
   signal: AbortSignal,
 ): PlayerService & { schedule(this: void): void } {
   const changed = notifications();
-  const ids = new WeakMap<HTMLVideoElement, string>();
+  const ids = new WeakMap<PlaybackElement, string>();
   let lastId = 0;
   let state: Player | undefined;
   let videoEvents: AbortController | undefined;
-  let watchedVideo: HTMLVideoElement | undefined;
+  let watchedVideo: PlaybackElement | undefined;
 
   function read(): Player | undefined {
     const target = find();
@@ -60,9 +63,13 @@ export function observePlayer(
       id,
       mediaId,
       root,
+      element: video,
       rate: video.playbackRate,
       time: video.currentTime,
-      canCapture: video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth > 0,
+      canCapture:
+        video instanceof HTMLVideoElement &&
+        video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
+        video.videoWidth > 0,
       seek(time) {
         video.currentTime = time;
       },
@@ -73,7 +80,10 @@ export function observePlayer(
         schedule();
         return video.playbackRate;
       },
-      capture: () => captureFrame(video),
+      capture: () =>
+        video instanceof HTMLVideoElement
+          ? captureFrame(video)
+          : Promise.reject(new Error('This player does not expose video frames.')),
     };
   }
 

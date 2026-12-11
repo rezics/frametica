@@ -1,5 +1,20 @@
-import type { ShareCardDetails } from './metadata';
-import { readChannelBanner } from './metadata';
+export interface ShareCardDetails {
+  title: string;
+  channel: string;
+  banner?(this: void, signal: AbortSignal): Promise<string | undefined>;
+  date?: string;
+  avatar?: string;
+  duration?: string;
+  live: boolean;
+  views?: string;
+  likes?: string;
+  link: string;
+}
+
+export interface ShareCardBrand {
+  name: string;
+  accent: string;
+}
 
 function loadImage(url: string, signal: AbortSignal) {
   return new Promise<HTMLImageElement>((resolve, reject) => {
@@ -29,14 +44,14 @@ function loadImage(url: string, signal: AbortSignal) {
   });
 }
 
-async function loadBanner(channelPath: string, signal: AbortSignal) {
+async function loadBanner(banner: NonNullable<ShareCardDetails['banner']>, signal: AbortSignal) {
   if (signal.aborted) return undefined;
   const request = new AbortController();
   const cancel = () => request.abort();
   const timeout = window.setTimeout(cancel, 5500);
   signal.addEventListener('abort', cancel, { once: true });
   try {
-    const url = await readChannelBanner(channelPath, request.signal);
+    const url = await banner(request.signal);
     return url ? await loadImage(url, request.signal) : undefined;
   } catch {
     return undefined;
@@ -89,6 +104,7 @@ function drawCard(
   avatar: HTMLImageElement | undefined,
   banner: HTMLImageElement | undefined,
   details: ShareCardDetails,
+  brand: ShareCardBrand,
 ) {
   const canvas = document.createElement('canvas');
   canvas.width = 1200;
@@ -156,7 +172,7 @@ function drawCard(
     ctx.fillText(fit(ctx, details.date, 750), 170, 121);
   }
 
-  ctx.fillStyle = '#ff0033';
+  ctx.fillStyle = brand.accent;
   rounded(ctx, 959, 79, 59, 40, 11);
   ctx.fill();
   ctx.fillStyle = '#fff';
@@ -167,7 +183,7 @@ function drawCard(
   ctx.closePath();
   ctx.fill();
   ctx.font = `750 29px ${font}`;
-  ctx.fillText('YouTube', 1030, 100);
+  ctx.fillText(brand.name, 1030, 100);
 
   ctx.save();
   rounded(ctx, 48, 172, 1104, 780, 23);
@@ -217,14 +233,19 @@ function drawCard(
   return canvas;
 }
 
-export async function renderShareCard(coverUrl: URL, details: ShareCardDetails, signal: AbortSignal) {
+export async function renderShareCard(
+  coverUrl: URL,
+  details: ShareCardDetails,
+  brand: ShareCardBrand,
+  signal: AbortSignal,
+) {
   const [cover, avatar, banner] = await Promise.all([
     loadImage(coverUrl.href, signal),
     details.avatar ? loadImage(details.avatar, signal).catch(() => undefined) : undefined,
-    details.channelPath ? loadBanner(details.channelPath, signal) : undefined,
+    details.banner ? loadBanner(details.banner, signal) : undefined,
   ]);
   signal.throwIfAborted();
-  const canvas = drawCard(cover, avatar, banner, details);
+  const canvas = drawCard(cover, avatar, banner, details, brand);
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error('Could not encode the share card.'))),

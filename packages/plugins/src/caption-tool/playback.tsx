@@ -27,12 +27,14 @@ export function PlaybackTranscript({
   active: visible,
   showLiveCaption,
   emptyMessage,
+  chinese = false,
 }: {
   player: Player;
   cues: readonly CaptionCue[] | undefined;
   active: boolean;
   showLiveCaption: boolean;
   emptyMessage?: string;
+  chinese?: boolean;
 }) {
   const [current, setCurrent] = useState<CaptionCue>();
   const [onscreen, setOnscreen] = useState('');
@@ -46,11 +48,16 @@ export function PlaybackTranscript({
 
   useEffect(() => {
     if (!visible) return;
-    const video = player.root.querySelector<HTMLVideoElement>('video.html5-main-video, video');
-    const updateTime = () => setCurrent(cues && video ? cueAt(cues, video.currentTime * 1000) : undefined);
+    const video = player.element;
+    const updateTime = () =>
+      setCurrent(
+        cues && 'currentTime' in video && typeof video.currentTime === 'number'
+          ? cueAt(cues, video.currentTime * 1000)
+          : undefined,
+      );
     const events = new AbortController();
     for (const event of ['timeupdate', 'seeking', 'seeked'])
-      video?.addEventListener(event, updateTime, { signal: events.signal });
+      video.addEventListener(event, updateTime, { signal: events.signal });
     updateTime();
     return () => events.abort();
   }, [cues, player, visible]);
@@ -88,15 +95,19 @@ export function PlaybackTranscript({
         <Search size={16} aria-hidden="true" />
         <input
           type="search"
-          aria-label="Search subtitles"
-          placeholder="Search subtitles"
+          aria-label={chinese ? '搜索字幕' : 'Search subtitles'}
+          placeholder={chinese ? '搜索字幕' : 'Search subtitles'}
           className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground"
           value={search}
           onChange={(event) => setSearch(event.currentTarget.value)}
         />
       </label>
       {results?.length ? (
-        <ol ref={list} aria-label="Subtitle cues" className="min-h-0 flex-1 overflow-auto overscroll-contain">
+        <ol
+          ref={list}
+          aria-label={chinese ? '字幕列表' : 'Subtitle cues'}
+          className="min-h-0 flex-1 overflow-auto overscroll-contain"
+        >
           {results.map((cue, index) => (
             <li key={`${cue.startMs}-${index}`}>
               <button
@@ -114,7 +125,7 @@ export function PlaybackTranscript({
           ))}
         </ol>
       ) : query && cues?.length ? (
-        <p className="px-2 py-2 text-muted-foreground">No matching subtitles.</p>
+        <p className="px-2 py-2 text-muted-foreground">{chinese ? '没有匹配的字幕。' : 'No matching subtitles.'}</p>
       ) : (
         <p className="px-2 py-2 text-muted-foreground empty:hidden">{showLiveCaption ? onscreen : emptyMessage}</p>
       )}
