@@ -11,11 +11,14 @@ export const playbackSpeedPresets = definePlugin({
       list: () => settings.get().speedPresets,
       watch: settings.watch,
       add(rate) {
-        if (!Number.isFinite(rate) || rate <= 0) return Promise.reject(new Error('Enter a playback speed greater than zero.'));
+        if (!Number.isFinite(rate) || rate <= 0)
+          return Promise.reject(new Error('Enter a playback speed greater than zero.'));
         return settings.update(({ speedPresets }) => ({ speedPresets: [...speedPresets, rate] }));
       },
       remove(rate) {
-        return settings.update(({ speedPresets }) => ({ speedPresets: speedPresets.filter((value) => value !== rate) }));
+        return settings.update(({ speedPresets }) => ({
+          speedPresets: speedPresets.filter((value) => value !== rate),
+        }));
       },
     });
   },

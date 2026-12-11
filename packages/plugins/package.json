@@ -3,9 +3,19 @@
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-only",
-  "exports": { "./*": "./src/*/index.ts" },
+  "exports": {
+    "./caption-tool": "./src/caption-tool/index.tsx",
+    "./floating-tools": "./src/floating-tools/index.tsx",
+    "./settings-panel": "./src/settings-panel/index.tsx",
+    "./settings-tool": "./src/settings-tool/index.tsx",
+    "./thumbnail-tool": "./src/thumbnail-tool/index.tsx",
+    "./*": "./src/*/index.ts"
+  },
   "dependencies": {
     "@frametica/contracts": "workspace:*",
-    "@frametica/core": "workspace:*"
+    "@frametica/core": "workspace:*",
+    "@frametica/ui": "workspace:*",
+    "lucide-react": "1.85.0",
+    "react": "19.3.1"
   }
 }

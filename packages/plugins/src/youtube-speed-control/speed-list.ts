@@ -91,11 +91,14 @@ export function createSpeedList(presets: Presets, apply: (speed: number) => void
     remove.append(icon('x', 14));
     remove.addEventListener('click', () => {
       const neighbor = row.nextElementSibling ?? row.previousElementSibling;
-      void save(() => presets.remove(rate), () => {
-        if (panel.isConnected && !panel.hidden) {
-          (neighbor?.querySelector('button') ?? add).focus();
-        }
-      });
+      void save(
+        () => presets.remove(rate),
+        () => {
+          if (panel.isConnected && !panel.hidden) {
+            (neighbor?.querySelector('button') ?? add).focus();
+          }
+        },
+      );
     });
     row.append(select, remove);
     return { row, select, remove };
@@ -127,11 +130,14 @@ export function createSpeedList(presets: Presets, apply: (speed: number) => void
       status.textContent = 'That speed is already saved.';
       return;
     }
-    void save(() => presets.add(rate), () => {
-      if (form.hidden) return;
-      dismissEditor();
-      if (panel.isConnected && !panel.hidden) buttons.get(rate)?.select.focus();
-    });
+    void save(
+      () => presets.add(rate),
+      () => {
+        if (form.hidden) return;
+        dismissEditor();
+        if (panel.isConnected && !panel.hidden) buttons.get(rate)?.select.focus();
+      },
+    );
   });
   panel.addEventListener('click', (event) => event.stopPropagation());
   for (const eventName of ['keydown', 'keyup'] as const) {
@@ -166,7 +172,11 @@ export function createSpeedList(presets: Presets, apply: (speed: number) => void
   }
 
   return {
-    panel, refresh, dismissEditor,
-    focus() { (buttons.get(activeRate)?.select ?? add).focus(); },
+    panel,
+    refresh,
+    dismissEditor,
+    focus() {
+      (buttons.get(activeRate)?.select ?? add).focus();
+    },
   };
 }

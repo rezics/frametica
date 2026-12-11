@@ -1,0 +1,15 @@
+{
+  "default": {
+    "id": "default",
+    "name": "Frametica",
+    "file": "frametica.user.js",
+    "match": ["https://*/*", "http://*/*"],
+    "exclude": ["https://www.youtube.com/*"]
+  },
+  "youtube": {
+    "id": "youtube",
+    "name": "Frametica for YouTube",
+    "file": "frametica.youtube.user.js",
+    "match": ["https://www.youtube.com/*"]
+  }
+}

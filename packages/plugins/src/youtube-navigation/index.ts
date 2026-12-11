@@ -15,17 +15,21 @@ export const youtubeNavigation = definePlugin({
     const changed = notifications();
     let navigating = false;
     let previous = watchId();
-    const mediaId = () => navigating ? undefined : watchId();
+    const mediaId = () => (navigating ? undefined : watchId());
     function update() {
       const current = mediaId();
       if (current === previous) return;
       previous = current;
       changed.emit();
     }
-    document.addEventListener('yt-navigate-start', () => {
-      navigating = true;
-      update();
-    }, { signal: ctx.signal });
+    document.addEventListener(
+      'yt-navigate-start',
+      () => {
+        navigating = true;
+        update();
+      },
+      { signal: ctx.signal },
+    );
     function finish() {
       navigating = false;
       update();

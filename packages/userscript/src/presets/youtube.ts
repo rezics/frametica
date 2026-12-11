@@ -17,19 +17,53 @@ import { youtubeWebFullscreen } from '@frametica/plugins/youtube-web-fullscreen'
 import { youtubeWebFullscreenButton } from '@frametica/plugins/youtube-web-fullscreen-button';
 import { definePreset } from '../preset';
 import { commonFeatures, commonPlugins } from './shared';
+import metadata from './metadata.json';
 
 export default definePreset({
-  id: 'youtube',
-  name: 'Frametica for YouTube',
-  match: ['https://www.youtube.com/*'],
-  plugins: [youtubeNavigation, youtubePlayer, youtubeToolbarSlots, youtubeViewMode, youtubeThumbnailProvider, youtubeCaptions,
-    ...commonPlugins, playbackSpeedPresets, youtubeSpeedControl, youtubeFrameCapture, floatingTools,
-    thumbnail, thumbnailTool, captionExport, captionTool, settingsTool, youtubeWebFullscreen, youtubeWebFullscreenButton],
+  ...metadata.youtube,
+  plugins: [
+    youtubeNavigation,
+    youtubePlayer,
+    youtubeToolbarSlots,
+    youtubeViewMode,
+    youtubeThumbnailProvider,
+    youtubeCaptions,
+    ...commonPlugins,
+    playbackSpeedPresets,
+    youtubeSpeedControl,
+    youtubeFrameCapture,
+    floatingTools,
+    thumbnail,
+    thumbnailTool,
+    captionExport,
+    captionTool,
+    settingsTool,
+    youtubeWebFullscreen,
+    youtubeWebFullscreenButton,
+  ],
   features: [
     ...commonFeatures,
-    { id: thumbnail.id, label: 'Video thumbnail tools', defaultEnabled: true },
-    { id: captionExport.id, label: 'Subtitle downloads', defaultEnabled: true },
-    { id: youtubeWebFullscreen.id, label: 'Web fullscreen', defaultEnabled: true },
+    {
+      id: thumbnail.id,
+      label: 'Video thumbnail tools',
+      group: 'tools',
+      description: 'Preview the cover, open the image, or copy its link.',
+      defaultEnabled: true,
+    },
+    {
+      id: captionExport.id,
+      label: 'Subtitle downloads',
+      group: 'tools',
+      description: 'Export the current YouTube transcript as WebVTT.',
+      defaultEnabled: true,
+    },
+    {
+      id: youtubeWebFullscreen.id,
+      label: 'Web fullscreen',
+      group: 'display',
+      description: 'Fill the browser viewport from the player controls.',
+      defaultEnabled: true,
+    },
   ],
   speedStep: 0.25,
   showSpeedPanelSetting: true,

@@ -1,30 +1,30 @@
 import { players, toolbar } from '@frametica/contracts';
 import type { Player, PlayerService, ToolbarContribution } from '@frametica/contracts';
 import { definePlugin } from '@frametica/core';
+import { installUiTheme } from '@frametica/ui/surface';
 import { element, observeDocument, onNextFrame } from '../shared/dom';
 import { selectSlot } from './placement';
 import type { Placement } from './placement';
 
 const styles = `
-  :host { all: initial; display: inline-flex; position: relative; vertical-align: top; color-scheme: dark; }
-  :host([data-frametica-toolbar="floating"]) { position: fixed; bottom: 1rem; right: 1rem; z-index: 2147483000; }
-  .bar { display: inline-flex; align-items: center; gap: 4px; box-sizing: border-box; color: #fff;
+  :host { display: inline-flex; position: relative; vertical-align: top; }
+  :host([data-frametica-toolbar="floating"]) { position: fixed; bottom: 16px; right: 16px; z-index: 2147483000; }
+  .bar { display: inline-flex; align-items: center; gap: 4px; box-sizing: border-box; color: var(--fm-foreground);
     font: 500 13px/1.2 system-ui, sans-serif; padding: 3px; }
   :host([data-frametica-toolbar="native"]) .bar { height: var(--ytp-controls-height, 36px); }
-  :host([data-frametica-toolbar="floating"]) .bar { background: #202124; border: 1px solid #5f6368;
-    border-radius: 10px; padding: 5px; box-shadow: 0 3px 12px #0008; }
+  :host([data-frametica-toolbar="floating"]) .bar { padding: 5px; }
   .bar.vertical, .bar.vertical .group { flex-direction: column; }
   .group { display: inline-flex; align-items: center; gap: 2px; }
-  .group + .group { border-inline-start: 1px solid #ffffff40; padding-inline-start: 4px; }
+  .group + .group { border-inline-start: 1px solid var(--fm-border); padding-inline-start: 4px; }
   button, output { box-sizing: border-box; font: inherit; color: inherit; min-width: 24px; white-space: nowrap; }
   button { border: 0; border-radius: 5px; padding: 5px; background: transparent; cursor: pointer; }
   button svg { display: block; }
-  button:hover:not(:disabled) { background: #ffffff25; }
-  button:focus-visible { outline: 2px solid #a8c7fa; outline-offset: -1px; }
+  button:hover:not(:disabled) { background: var(--fm-accent); }
+  button:focus-visible { outline: 2px solid var(--fm-focus); outline-offset: -1px; }
   button:disabled { opacity: .45; cursor: default; }
   output { text-align: center; }
   .status { position: absolute; inset-inline-end: 0; bottom: calc(100% + 4px); z-index: 1;
-    width: max-content; max-width: min(21rem, 88vw); padding: 6px 8px; border-radius: 5px; background: #202124; }
+    width: max-content; max-width: min(336px, 88vw); padding: 6px 8px; border-radius: 5px; background: var(--fm-background); }
   .status:empty { clip-path: inset(50%); padding: 0; }
 `;
 
@@ -33,8 +33,11 @@ function createMount(placement: Placement, service: PlayerService) {
   host.dataset.frameticaToolbar = placement.surface.kind;
   host.dataset.frameticaSlot = placement.slot.id;
   const root = host.attachShadow({ mode: 'open' });
+  const removeTheme = installUiTheme(root);
   const bar = element('div');
   bar.className = `bar ${placement.slot.layout.orientation}`;
+  if (placement.surface.kind === 'floating')
+    bar.classList.add('rounded-xl', 'border', 'border-border', 'bg-background', 'shadow-surface');
   bar.setAttribute('role', 'group');
   bar.setAttribute('aria-label', 'Frametica');
   const status = element('span');
@@ -45,10 +48,13 @@ function createMount(placement: Placement, service: PlayerService) {
   root.append(element('style', styles), bar);
   let clearStatus = 0;
   let lastMedia: string | undefined;
-  const groups = new Map<ToolbarContribution, {
-    group: HTMLElement;
-    update(player: Player): void;
-  }>();
+  const groups = new Map<
+    ToolbarContribution,
+    {
+      group: HTMLElement;
+      update(player: Player): void;
+    }
+  >();
 
   // Keep page keyboard shortcuts from receiving keystrokes on our controls.
   root.addEventListener('keydown', (event) => event.stopPropagation());
@@ -57,7 +63,9 @@ function createMount(placement: Placement, service: PlayerService) {
   function show(message: string) {
     status.textContent = message;
     window.clearTimeout(clearStatus);
-    clearStatus = window.setTimeout(() => { status.textContent = ''; }, 4000);
+    clearStatus = window.setTimeout(() => {
+      status.textContent = '';
+    }, 4000);
   }
 
   function createGroup(contribution: ToolbarContribution) {
@@ -140,6 +148,7 @@ function createMount(placement: Placement, service: PlayerService) {
     },
     dispose() {
       window.clearTimeout(clearStatus);
+      removeTheme();
       host.remove();
     },
   };
@@ -170,8 +179,12 @@ export const toolbarRenderer = definePlugin({
 
       for (const [key, mount] of mounts) {
         const next = placements.get(key)?.placement;
-        if (!next || next.slot.container !== mount.placement.slot.container ||
-          next.slot.before !== mount.placement.slot.before || next.slot.layout.orientation !== mount.placement.slot.layout.orientation) {
+        if (
+          !next ||
+          next.slot.container !== mount.placement.slot.container ||
+          next.slot.before !== mount.placement.slot.before ||
+          next.slot.layout.orientation !== mount.placement.slot.layout.orientation
+        ) {
           mount.dispose();
           mounts.delete(key);
         }
@@ -193,7 +206,9 @@ export const toolbarRenderer = definePlugin({
     const schedule = onNextFrame(render, ctx.signal);
     ctx.onDispose(service.watch(schedule));
     ctx.onDispose(registry.watch(schedule));
-    ctx.onDispose(() => { for (const mount of mounts.values()) mount.dispose(); });
+    ctx.onDispose(() => {
+      for (const mount of mounts.values()) mount.dispose();
+    });
     observeDocument(schedule, ctx.signal);
     document.addEventListener('fullscreenchange', schedule, { signal: ctx.signal });
     schedule();

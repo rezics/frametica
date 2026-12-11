@@ -1,25 +1,31 @@
 {
   "name": "frametica",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-only",
   "packageManager": "pnpm@12.19.0",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "lint": "eslint . --max-warnings=0",
+    "lint": "oxlint --type-aware --deny-warnings .",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
     "typecheck": "tsc --noEmit",
-    "check": "pnpm lint && pnpm typecheck",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck",
     "test": "pnpm build && playwright test",
     "test:browser": "playwright test"
   },
   "devDependencies": {
-    "@eslint/js": "10.0.1",
     "@playwright/test": "1.58.2",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
     "esbuild": "0.25.12",
-    "eslint": "10.16.0",
-    "globals": "17.15.0",
-    "typescript": "5.9.3",
-    "typescript-eslint": "8.75.0"
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "postcss": "8.5.20",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3"
   }
 }

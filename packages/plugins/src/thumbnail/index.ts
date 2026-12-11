@@ -22,13 +22,16 @@ export const thumbnail = definePlugin({
       if (!next) return;
       const request = new AbortController();
       pending = request;
-      void provider.resolve(next, request.signal).then((result) => {
-        if (request.signal.aborted || service.current()?.mediaId !== next) return;
-        url = result;
-        changed.emit();
-      }, (error: unknown) => {
-        if (!request.signal.aborted) console.warn('[Frametica] Could not load the video thumbnail', error);
-      });
+      void provider.resolve(next, request.signal).then(
+        (result) => {
+          if (request.signal.aborted || service.current()?.mediaId !== next) return;
+          url = result;
+          changed.emit();
+        },
+        (error: unknown) => {
+          if (!request.signal.aborted) console.warn('[Frametica] Could not load the video thumbnail', error);
+        },
+      );
     }
     ctx.onDispose(service.watch(refresh));
     ctx.onDispose(() => pending?.abort());

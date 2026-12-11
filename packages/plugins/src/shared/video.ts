@@ -37,7 +37,7 @@ function captureFrame(video: HTMLVideoElement): Promise<Blob> {
 export function observePlayer(
   find: () => VideoTarget | undefined,
   signal: AbortSignal,
-): PlayerService & { schedule(): void } {
+): PlayerService & { schedule(this: void): void } {
   const changed = notifications();
   const ids = new WeakMap<HTMLVideoElement, string>();
   let lastId = 0;
@@ -85,10 +85,13 @@ export function observePlayer(
     const previous = state;
     state = next;
     if (
-      next?.id !== previous?.id || next?.root !== previous?.root ||
-      next?.mediaId !== previous?.mediaId || next?.rate !== previous?.rate ||
+      next?.id !== previous?.id ||
+      next?.root !== previous?.root ||
+      next?.mediaId !== previous?.mediaId ||
+      next?.rate !== previous?.rate ||
       next?.canCapture !== previous?.canCapture
-    ) changed.emit();
+    )
+      changed.emit();
   }
 
   const schedule = onNextFrame(refresh, signal);

@@ -14,11 +14,16 @@ export const youtubeViewMode = definePlugin({
     function mode(): PlayerViewMode {
       const root = current.current()?.root;
       const watch = root?.closest('ytd-watch-flexy');
-      if (document.fullscreenElement || root?.classList.contains('ytp-fullscreen') || watch?.hasAttribute('fullscreen')) {
+      if (
+        document.fullscreenElement ||
+        root?.classList.contains('ytp-fullscreen') ||
+        watch?.hasAttribute('fullscreen')
+      ) {
         return 'fullscreen';
       }
       if (webFullscreen) return 'web-fullscreen';
-      if (watch?.hasAttribute('theater') || root?.closest('#player-theater-container, #full-bleed-container')) return 'theater';
+      if (watch?.hasAttribute('theater') || root?.closest('#player-theater-container, #full-bleed-container'))
+        return 'theater';
       return 'normal';
     }
     let previous = mode();

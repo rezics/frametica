@@ -29,7 +29,11 @@ export const youtubeThumbnailProvider = definePlugin({
       async resolve(id, signal) {
         if (!/^[\w-]{11}$/.test(id)) return undefined;
         for (const [file, minimumWidth] of [
-          ['maxresdefault', 641], ['sddefault', 481], ['hqdefault', 321], ['mqdefault', 121], ['default', 120],
+          ['maxresdefault', 641],
+          ['sddefault', 481],
+          ['hqdefault', 321],
+          ['mqdefault', 121],
+          ['default', 120],
         ] as const) {
           if (signal.aborted) return undefined;
           const url = new URL(`https://i.ytimg.com/vi/${id}/${file}.jpg`);

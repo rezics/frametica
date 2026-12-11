@@ -26,26 +26,33 @@ function menuPlugin() {
 }
 
 export async function runUserscript(preset: Preset) {
-  if (!document.body) await new Promise<void>((resolve) => {
-    document.addEventListener('DOMContentLoaded', () => resolve(), { once: true });
-  });
+  if (!document.body)
+    await new Promise<void>((resolve) => {
+      document.addEventListener('DOMContentLoaded', () => resolve(), { once: true });
+    });
   const owner = 'data-frametica-active';
   if (document.documentElement.hasAttribute(owner)) return;
   document.documentElement.setAttribute(owner, preset.id);
   const key = `frametica:${preset.id}:settings:v1`;
   let runtime: ReturnType<typeof startRuntime> | undefined;
   try {
-    const settings = await createPreferences({
-      async read() {
-        if (typeof GM_getValue === 'function') return GM_getValue(key);
-        const stored = localStorage.getItem(key);
-        return stored ? JSON.parse(stored) : undefined;
+    const settings = await createPreferences(
+      {
+        async read() {
+          if (typeof GM_getValue === 'function') return GM_getValue(key);
+          const stored = localStorage.getItem(key);
+          return stored ? JSON.parse(stored) : undefined;
+        },
+        async write(value) {
+          if (typeof GM_setValue === 'function') GM_setValue(key, value);
+          else localStorage.setItem(key, JSON.stringify(value));
+        },
       },
-      async write(value) {
-        if (typeof GM_setValue === 'function') GM_setValue(key, value);
-        else localStorage.setItem(key, JSON.stringify(value));
-      },
-    }, preset.features, preset.speedStep, (flags) => runtime?.setEnabled(flags), preset.showSpeedPanelSetting);
+      preset.features,
+      preset.speedStep,
+      (flags) => runtime?.setEnabled(flags),
+      preset.showSpeedPanelSetting,
+    );
     runtime = startRuntime([menuPlugin(), settings.plugin, ...preset.plugins], settings.initiallyDisabled);
   } catch (error) {
     document.documentElement.removeAttribute(owner);

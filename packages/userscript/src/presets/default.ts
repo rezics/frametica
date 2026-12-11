@@ -7,14 +7,20 @@ import { toolbarRegistry } from '@frametica/plugins/toolbar-registry';
 import { toolbarRenderer } from '@frametica/plugins/toolbar-renderer';
 import { definePreset } from '../preset';
 import { commonFeatures, commonPlugins } from './shared';
+import metadata from './metadata.json';
 
 export default definePreset({
-  id: 'default',
-  name: 'Frametica',
-  match: ['https://*/*', 'http://*/*'],
-  exclude: ['https://www.youtube.com/*'],
-  plugins: [html5Player, ...commonPlugins, toolbarRegistry, toolbarRenderer, floatingToolbarSlots,
-    playbackSpeedControls, frameCaptureButton, settingsButton],
+  ...metadata.default,
+  plugins: [
+    html5Player,
+    ...commonPlugins,
+    toolbarRegistry,
+    toolbarRenderer,
+    floatingToolbarSlots,
+    playbackSpeedControls,
+    frameCaptureButton,
+    settingsButton,
+  ],
   features: commonFeatures,
   speedStep: 0.25,
 });

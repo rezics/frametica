@@ -22,14 +22,17 @@ export const youtubeFrameCapture = definePlugin({
     const notice = element('span');
     notice.className = 'frametica-capture-feedback';
     notice.setAttribute('role', 'status');
-    const style = element('style', `
+    const style = element(
+      'style',
+      `
       #movie_player .frametica-capture { display: inline-grid; place-items: center; flex-shrink: 0; color: #fff; }
       #movie_player .frametica-capture:disabled { opacity: .5; cursor: default; }
       #movie_player .frametica-capture svg { display: block; width: 24px; height: 24px; }
       #movie_player .frametica-capture svg * { fill: none; }
       #movie_player .frametica-capture-feedback:not(:empty) { position: absolute; right: 16px; bottom: 64px;
         z-index: 75; padding: 8px 12px; border-radius: 8px; color: white; background: #202124; font-size: 13px; }
-    `);
+    `,
+    );
     document.head.append(style);
     let pending = false;
     let timer = 0;
@@ -50,34 +53,45 @@ export const youtubeFrameCapture = definePlugin({
       button.disabled = pending || !player.canCapture;
     }
 
-    button.addEventListener('click', async (event) => {
-      event.stopPropagation();
-      const player = service.current();
-      if (!player?.canCapture || pending) return;
-      pending = button.disabled = true;
-      const sameVideo = () => {
-        const current = service.current();
-        return !ctx.signal.aborted && current?.id === player.id && current.mediaId === player.mediaId;
-      };
-      try {
-        const png = await capture(player.id);
-        if (sameVideo()) downloadBlob(png, frameFilename());
-      } catch (error) {
-        if (sameVideo()) {
-          notice.textContent = error instanceof Error ? error.message : 'Could not save this frame.';
-          window.clearTimeout(timer);
-          timer = window.setTimeout(() => { notice.textContent = ''; }, 3500);
+    button.addEventListener(
+      'click',
+      async (event) => {
+        event.stopPropagation();
+        const player = service.current();
+        if (!player?.canCapture || pending) return;
+        pending = button.disabled = true;
+        const sameVideo = () => {
+          const current = service.current();
+          return !ctx.signal.aborted && current?.id === player.id && current.mediaId === player.mediaId;
+        };
+        try {
+          const png = await capture(player.id);
+          if (sameVideo()) downloadBlob(png, frameFilename());
+        } catch (error) {
+          if (sameVideo()) {
+            notice.textContent = error instanceof Error ? error.message : 'Could not save this frame.';
+            window.clearTimeout(timer);
+            timer = window.setTimeout(() => {
+              notice.textContent = '';
+            }, 3500);
+          }
+        } finally {
+          pending = false;
+          if (!ctx.signal.aborted) mount();
         }
-      } finally {
-        pending = false;
-        if (!ctx.signal.aborted) mount();
-      }
-    }, { signal: ctx.signal });
+      },
+      { signal: ctx.signal },
+    );
 
     const schedule = onNextFrame(mount, ctx.signal);
     observeDocument(schedule, ctx.signal);
     ctx.onDispose(service.watch(schedule));
-    ctx.onDispose(() => { window.clearTimeout(timer); button.remove(); notice.remove(); style.remove(); });
+    ctx.onDispose(() => {
+      window.clearTimeout(timer);
+      button.remove();
+      notice.remove();
+      style.remove();
+    });
     schedule();
   },
 });

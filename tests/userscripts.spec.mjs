@@ -10,15 +10,18 @@ const generic = fileURLToPath(new URL('../dist/frametica.user.js', import.meta.u
 const youtube = fileURLToPath(new URL('../dist/frametica.youtube.user.js', import.meta.url));
 
 const test = base.extend({
-  checkRuntimeErrors: [async ({ page }, use) => {
-    const errors = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    page.on('console', (message) => {
-      if (message.type() === 'error' && message.text().includes('[Frametica]')) errors.push(message.text());
-    });
-    await use();
-    expect(errors).toEqual([]);
-  }, { auto: true }],
+  checkRuntimeErrors: [
+    async ({ page }, use) => {
+      const errors = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      page.on('console', (message) => {
+        if (message.type() === 'error' && message.text().includes('[Frametica]')) errors.push(message.text());
+      });
+      await use();
+      expect(errors).toEqual([]);
+    },
+    { auto: true },
+  ],
 });
 
 async function mockHost(page, origin) {
@@ -43,17 +46,19 @@ async function mockHost(page, origin) {
   });
 }
 
-async function mockThumbnails(page, onThumbnail = () => {}) {
+async function mockThumbnails(page, onThumbnail = async () => {}) {
   await page.route('https://i.ytimg.com/vi/**', async (route) => {
     const url = new URL(route.request().url());
     await onThumbnail(url);
     const width = url.pathname.endsWith('/maxresdefault.jpg') ? 120 : 640;
-    await route.fulfill({
-      contentType: 'image/svg+xml',
-      body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="270"></svg>`,
-    }).catch((error) => {
-      if (!page.isClosed()) throw error;
-    });
+    await route
+      .fulfill({
+        contentType: 'image/svg+xml',
+        body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="270"></svg>`,
+      })
+      .catch((error) => {
+        if (!page.isClosed()) throw error;
+      });
   });
 }
 
@@ -102,11 +107,14 @@ test('generic build adjusts playback, exports a PNG, and reports unreadable fram
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([160, 90]);
 
   await page.evaluate(() => {
-    HTMLCanvasElement.prototype.toBlob = () => { throw new DOMException('Tainted canvas', 'SecurityError'); };
+    HTMLCanvasElement.prototype.toBlob = () => {
+      throw new DOMException('Tainted canvas', 'SecurityError');
+    };
   });
   await screenshot.click();
-  await expect(floating.getByRole('status', { name: 'Frametica feedback' }))
-    .toHaveText('The browser prevents reading frames from this video.');
+  await expect(floating.getByRole('status', { name: 'Frametica feedback' })).toHaveText(
+    'The browser prevents reading frames from this video.',
+  );
 });
 
 test('settings toggle only the dependent UI, roll back failed writes, and persist across loads', async ({ page }) => {
@@ -118,7 +126,8 @@ test('settings toggle only the dependent UI, roll back failed writes, and persis
   const dialog = page.getByRole('dialog', { name: 'Frametica settings' });
   const save = dialog.getByRole('button', { name: 'Save' });
   await dialog.getByLabel('Speed step').fill('0.5');
-  await dialog.getByLabel('Video screenshots').uncheck();
+  await dialog.getByRole('button', { name: 'Tools', exact: true }).click();
+  await dialog.getByRole('switch', { name: 'Video screenshots' }).click();
   await save.click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Save video frame' })).toHaveCount(0);
@@ -129,15 +138,20 @@ test('settings toggle only the dependent UI, roll back failed writes, and persis
   await expect(page.locator('video')).toHaveJSProperty('playbackRate', 1.5);
   await expect(page.getByRole('button', { name: 'Save video frame' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Frametica settings' }).click();
+  await dialog.getByRole('button', { name: 'Tools', exact: true }).click();
   await page.evaluate(() => {
     window.savedGMSet = window.GM_setValue;
-    window.GM_setValue = () => { throw new Error('Write failed'); };
+    window.GM_setValue = () => {
+      throw new Error('Write failed');
+    };
   });
-  await dialog.getByLabel('Video screenshots').check();
+  await dialog.getByRole('switch', { name: 'Video screenshots' }).click();
   await save.click();
   await expect(dialog.getByRole('alert')).toHaveText('Could not save settings.');
   await expect(page.getByRole('button', { name: 'Save video frame', includeHidden: true })).toHaveCount(0);
-  await page.evaluate(() => { window.GM_setValue = window.savedGMSet; });
+  await page.evaluate(() => {
+    window.GM_setValue = window.savedGMSet;
+  });
   await save.click();
   await expect(page.getByRole('button', { name: 'Save video frame' })).toBeEnabled();
 });
@@ -199,15 +213,20 @@ test('the right tools panel downloads the active YouTube transcript as WebVTT', 
   await expect(page.getByRole('button', { name: 'Download subtitles as VTT' })).toBeHidden();
   await trigger.click();
   const [download] = await Promise.all([
-    page.waitForEvent('download'), page.getByRole('button', { name: 'Download subtitles as VTT' }).click(),
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download subtitles as VTT' }).click(),
   ]);
   expect(download.suggestedFilename()).toBe('captions-AAAAAAAAAAA.vtt');
-  expect(await readFile(await download.path(), 'utf8')).toContain('WEBVTT\n\n00:00:12.000 --> 00:00:15.000\nFirst &amp; second.');
+  expect(await readFile(await download.path(), 'utf8')).toContain(
+    'WEBVTT\n\n00:00:12.000 --> 00:00:15.000\nFirst &amp; second.',
+  );
   await page.getByRole('button', { name: 'Close Frametica tools' }).press('Escape');
   await expect(trigger).toBeFocused();
 });
 
-test('the right tools launcher slides out only in normal mode, including through fullscreen transitions', async ({ page }) => {
+test('the right tools launcher slides out only in normal mode, including through fullscreen transitions', async ({
+  page,
+}) => {
   await mockHost(page, new URL(youtubeUrl).origin);
   await mockThumbnails(page);
   await page.goto(youtubeUrl);
@@ -311,7 +330,7 @@ test('advanced default and custom speeds persist, while disabling restores nativ
   await expect(editor.getByRole('button', { name: 'Play at 1.337×', exact: true })).toBeVisible();
   await expect(editor.getByRole('button', { name: 'Play at 0.75×', exact: true })).toHaveCount(0);
   await page.evaluate(() => window.frameticaMenus.get('Frametica settings')());
-  await page.getByLabel('Playback speed controls').uncheck();
+  await page.getByRole('switch', { name: 'Playback speed controls' }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(editor).toHaveCount(0);
   await expect(page.getByRole('slider', { name: 'YouTube speed slider' })).toBeVisible();
@@ -319,12 +338,47 @@ test('advanced default and custom speeds persist, while disabling restores nativ
   await expect(page.getByRole('button', { name: 'Save video frame' })).toBeVisible();
 });
 
+test('settings and the box launcher share a theme, and Escape restores the settings trigger', async ({ page }) => {
+  await mockHost(page, new URL(youtubeUrl).origin);
+  await mockThumbnails(page);
+  await page.goto(youtubeUrl);
+  await page.addScriptTag({ path: youtube });
+  const launcher = page.getByRole('button', { name: 'Frametica tools', exact: true });
+  await expect(launcher.locator('svg')).toHaveClass(/lucide-box/);
+  await launcher.click();
+  const dock = page.locator('[data-frametica-tools] section');
+  const openSettings = dock.getByRole('button', { name: 'Frametica settings' });
+  await expect(dock).toHaveCSS('border-top-style', 'solid');
+  await expect(dock).not.toHaveCSS('box-shadow', 'none');
+  await openSettings.click();
+  const dialog = page.getByRole('dialog', { name: 'Frametica settings' });
+  await expect(dialog).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(dock).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(dialog.getByRole('button', { name: 'Playback', exact: true })).toBeFocused();
+  await dialog.getByRole('button', { name: 'Display', exact: true }).click();
+  await expect(dialog.getByRole('switch', { name: 'Web fullscreen' })).toBeVisible();
+  await page.evaluate(() => document.documentElement.setAttribute('dark', ''));
+  await expect(dialog).toHaveCSS('background-color', 'rgb(24, 27, 35)');
+  await expect(dock).toHaveCSS('background-color', 'rgb(24, 27, 35)');
+  await page.setViewportSize({ width: 420, height: 720 });
+  const rect = await dialog.boundingBox();
+  expect(rect.width).toBeLessThanOrEqual(400);
+  expect(rect.x).toBeGreaterThanOrEqual(0);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(openSettings).toBeFocused();
+});
+
 test('YouTube opens and copies only the current video thumbnail after a slow previous lookup', async ({ page }) => {
   await mockHost(page, new URL(youtubeUrl).origin);
   let releasePrevious;
   let previousStarted;
-  const release = new Promise((resolve) => { releasePrevious = resolve; });
-  const started = new Promise((resolve) => { previousStarted = resolve; });
+  const release = new Promise((resolve) => {
+    releasePrevious = resolve;
+  });
+  const started = new Promise((resolve) => {
+    previousStarted = resolve;
+  });
   await mockThumbnails(page, async (url) => {
     if (url.pathname.includes('AAAAAAAAAAA')) {
       previousStarted();
@@ -332,9 +386,16 @@ test('YouTube opens and copies only the current video thumbnail after a slow pre
     }
   });
   await page.addInitScript(() => {
-    window.open = (url) => { window.openedThumbnail = String(url); return null; };
+    window.open = (url) => {
+      window.openedThumbnail = String(url);
+      return null;
+    };
     Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText: async (value) => { window.copiedThumbnail = value; } },
+      value: {
+        writeText: async (value) => {
+          window.copiedThumbnail = value;
+        },
+      },
     });
   });
   await page.goto(youtubeUrl);

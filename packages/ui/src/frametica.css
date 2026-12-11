@@ -1,0 +1,108 @@
+@import 'tailwindcss' source(none);
+@source './';
+@source '../../plugins/src';
+
+@theme {
+  --spacing: 4px;
+  --breakpoint-sm: 640px;
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 18px;
+  --text-xl: 20px;
+  --radius-md: 7px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-2xl: 20px;
+}
+
+@theme inline {
+  --color-background: var(--fm-background);
+  --color-foreground: var(--fm-foreground);
+  --color-muted: var(--fm-muted);
+  --color-muted-foreground: var(--fm-muted-foreground);
+  --color-border: var(--fm-border);
+  --color-input: var(--fm-input);
+  --color-accent: var(--fm-accent);
+  --color-accent-foreground: var(--fm-accent-foreground);
+  --color-primary: var(--fm-primary);
+  --color-primary-foreground: var(--fm-primary-foreground);
+  --color-destructive: var(--fm-destructive);
+  --color-ring: var(--fm-focus);
+  --shadow-surface: 0 16px 48px -10px #10213e40, 0 2px 8px #10213e14;
+}
+
+:host {
+  --fm-background: #fff;
+  --fm-foreground: #181e2e;
+  --fm-muted: #f4f5f8;
+  --fm-muted-foreground: #505a6f;
+  --fm-border: #e1e5ee;
+  --fm-input: #c7cfdd;
+  --fm-accent: #e9eeff;
+  --fm-accent-foreground: #2445b4;
+  --fm-primary: #3659d9;
+  --fm-primary-foreground: #fff;
+  --fm-destructive: #a62638;
+  --fm-focus: #496be9;
+  color-scheme: light;
+  font:
+    400 14px/1.45 system-ui,
+    sans-serif;
+  color: var(--fm-foreground);
+}
+
+:host([data-theme='dark']) {
+  --fm-background: #181b23;
+  --fm-foreground: #f2f4f9;
+  --fm-muted: #222632;
+  --fm-muted-foreground: #acb5c9;
+  --fm-border: #363c4b;
+  --fm-input: #4a546a;
+  --fm-accent: #29365d;
+  --fm-accent-foreground: #ccd6ff;
+  --fm-primary: #b5c4ff;
+  --fm-primary-foreground: #18295e;
+  --fm-destructive: #ffb2bc;
+  --fm-focus: #a3b7ff;
+  color-scheme: dark;
+}
+
+:host [hidden] {
+  display: none !important;
+}
+
+:host([data-frametica-tools]) {
+  position: fixed;
+  right: 0;
+  top: 50%;
+  z-index: 9999;
+  width: 40px;
+  height: 40px;
+  transform: translateY(-50%);
+}
+
+:host([data-frametica-tools]:not([data-open])) {
+  overflow: clip;
+  pointer-events: none;
+}
+
+.fm-tools-trigger {
+  position: absolute;
+  right: 0;
+  pointer-events: auto;
+  transform: translateX(50%);
+  transition: transform 150ms ease-out;
+}
+
+:host(:hover) .fm-tools-trigger,
+:host(:focus-within) .fm-tools-trigger,
+:host([data-open]) .fm-tools-trigger {
+  transform: translateX(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fm-tools-trigger {
+    transition: none;
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 120,
+  "singleQuote": true,
+  "sortPackageJson": false,
+  "ignorePatterns": [".temp/**", "dist/**", "test-results/**", "playwright-report/**", "pnpm-lock.yaml", "licenses/**"]
+}

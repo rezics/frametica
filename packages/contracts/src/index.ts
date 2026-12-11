@@ -13,7 +13,7 @@ export interface Player {
 
 export interface PlayerService {
   current(): Player | undefined;
-  watch(listener: () => void): Dispose;
+  watch(this: void, listener: () => void): Dispose;
 }
 
 export const players = capability<PlayerService>('players');
@@ -37,7 +37,7 @@ export function requirePlayer(service: PlayerService, id: string): Player {
 
 export interface Navigation {
   mediaId(): string | undefined;
-  watch(listener: () => void): Dispose;
+  watch(this: void, listener: () => void): Dispose;
 }
 
 export const navigation = capability<Navigation>('navigation');
@@ -98,9 +98,8 @@ export interface ToolbarRegistry {
 export const toolbar = capability<ToolbarRegistry>('toolbar');
 
 export const speedLimits = { min: 0.25, max: 4 } as const;
-export const speedCommand = capability<(playerId: string, operation: 'up' | 'down' | 'reset' | number) => number>(
-  'playback.speed',
-);
+export const speedCommand =
+  capability<(playerId: string, operation: 'up' | 'down' | 'reset' | number) => number>('playback.speed');
 export const captureCommand = capability<(playerId: string) => Promise<Blob>>('capture.frame');
 export const speedPresets = capability<{
   list(): readonly number[];
@@ -124,6 +123,8 @@ export const thumbnails = capability<ThumbnailService>('thumbnail.current');
 export interface FeatureOption {
   readonly id: string;
   readonly label: string;
+  readonly group: 'playback' | 'display' | 'tools';
+  readonly description: string;
   readonly defaultEnabled: boolean;
 }
 
@@ -137,9 +138,9 @@ export interface Preferences {
 export interface PreferencesService {
   readonly features: readonly FeatureOption[];
   readonly showSpeedPanelSetting: boolean;
-  get(): Preferences;
+  get(this: void): Preferences;
   update(preferences: Partial<Preferences> | ((current: Preferences) => Partial<Preferences>)): Promise<void>;
-  watch(listener: () => void): Dispose;
+  watch(this: void, listener: () => void): Dispose;
 }
 
 export const preferences = capability<PreferencesService>('preferences');
@@ -152,13 +153,6 @@ export const userMenu = capability<UserMenu>('user-menu');
 
 export const openSettings = capability<() => void>('settings.open');
 
-export interface ToolWidget {
-  readonly id: string;
-  mount(container: HTMLElement, signal: AbortSignal): void;
-}
-
-export const toolsPanel = capability<{ add(widget: ToolWidget): Dispose }>('tools-panel');
-
 export interface CaptionCue {
   readonly startMs: number;
   readonly endMs?: number;
@@ -169,7 +163,12 @@ export const captionProvider = capability<{
   read(player: Player, signal: AbortSignal): Promise<readonly CaptionCue[]>;
 }>('caption-provider');
 
-export const exportCaptions = capability<(playerId: string, signal: AbortSignal) => Promise<{
-  blob: Blob;
-  filename: string;
-}>>('captions.export');
+export const exportCaptions = capability<
+  (
+    playerId: string,
+    signal: AbortSignal,
+  ) => Promise<{
+    blob: Blob;
+    filename: string;
+  }>
+>('captions.export');

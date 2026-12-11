@@ -182,7 +182,9 @@ export function startRuntime(plugins: readonly Plugin[], initiallyDisabled: Iter
         try {
           reconcile();
         } catch (rollbackError) {
-          throw new AggregateError([error, rollbackError], 'Could not restore plugin configuration', { cause: rollbackError });
+          throw new AggregateError([error, rollbackError], 'Could not restore plugin configuration', {
+            cause: rollbackError,
+          });
         }
         throw error;
       }
@@ -193,11 +195,11 @@ export function startRuntime(plugins: readonly Plugin[], initiallyDisabled: Iter
 export function notifications() {
   const listeners = new Set<() => void>();
   return {
-    watch(listener: () => void): Dispose {
+    watch(this: void, listener: () => void): Dispose {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    emit() {
+    emit(this: void) {
       for (const listener of [...listeners]) listener();
     },
   };

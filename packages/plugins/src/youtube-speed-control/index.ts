@@ -48,11 +48,18 @@ export const youtubeSpeedControl = definePlugin({
     let mode: 'native' | 'advanced' = settings.get().speedPanel;
     let active: { native: HTMLElement; shell: HTMLElement; popup: HTMLElement } | undefined;
     let preferred = mode;
-    const list = createSpeedList(presets, (rate) => {
-      const player = service.current();
-      if (!player) throw new Error('The active player changed.');
-      list.refresh(apply(player.id, rate));
-    }, () => { setMode('native'); more.focus(); });
+    const list = createSpeedList(
+      presets,
+      (rate) => {
+        const player = service.current();
+        if (!player) throw new Error('The active player changed.');
+        list.refresh(apply(player.id, rate));
+      },
+      () => {
+        setMode('native');
+        more.focus();
+      },
+    );
     const style = element('style', styles);
     document.head.append(style);
 
@@ -70,7 +77,8 @@ export const youtubeSpeedControl = definePlugin({
       if (!active) return;
       const contentHeight = Number.parseFloat(active.shell.style.height);
       const minimum = Number.isFinite(contentHeight)
-        ? `${mode === 'native' ? contentHeight + 34 : Math.max(240, contentHeight)}px` : '';
+        ? `${mode === 'native' ? contentHeight + 34 : Math.max(240, contentHeight)}px`
+        : '';
       for (const node of [active.shell, active.popup]) {
         if (node.style.getPropertyValue('--frametica-speed-height') !== minimum) {
           if (minimum) node.style.setProperty('--frametica-speed-height', minimum);
@@ -130,7 +138,10 @@ export const youtubeSpeedControl = definePlugin({
     observeDocument(schedule, ctx.signal);
     ctx.onDispose(service.watch(schedule));
     ctx.onDispose(presets.watch(schedule));
-    ctx.onDispose(() => { restore(); style.remove(); });
+    ctx.onDispose(() => {
+      restore();
+      style.remove();
+    });
     schedule();
   },
 });

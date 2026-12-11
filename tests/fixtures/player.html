@@ -1,60 +1,120 @@
 <!doctype html>
 <html lang="en">
-<meta charset="utf-8">
-<title>Frametica video fixture</title>
-<style>
-  ytd-watch-flexy { display: block; }
-  #movie_player { width: 480px; position: relative; background: #202124; color: white; }
-  video { width: 100%; display: block; }
-  .controls { display: flex; justify-content: space-between; }
-  .ytp-left-controls, .ytp-right-controls, .ytp-right-controls-left, .ytp-right-controls-right { display: flex; min-height: 36px; align-items: center; }
-  .ytp-button { border: 0; color: #fff; background: transparent; width: 40px; height: 36px; }
-  .ytp-settings-menu { width: 330px; }
-</style>
-<ytd-watch-flexy>
-<main id="movie_player">
-  <video class="html5-main-video" src="/test-video.webm" preload="auto" muted></video>
-  <div class="controls">
-    <div class="ytp-left-controls"><button type="button">Play</button></div>
-    <div class="ytp-right-controls">
-      <div class="ytp-right-controls-left"><button type="button">CC</button><button type="button" class="ytp-settings-button" aria-label="YouTube settings">⚙</button></div>
-      <div class="ytp-right-controls-right"><button type="button" class="ytp-size-button">Theater mode</button><button type="button" class="ytp-fullscreen-button">Full screen</button></div>
-    </div>
-  </div>
-  <div class="ytp-settings-menu" hidden>
-    <div class="ytp-panel" id="main-settings"><button type="button" id="show-speed" class="ytp-menuitem" aria-haspopup="true" aria-label="Playback speed"><span class="ytp-menuitem-label">Playback speed</span><span class="ytp-menuitem-content">Normal</span></button><button type="button">Quality</button></div>
-    <div class="ytp-panel" id="speed-settings" hidden>
-      <div class="ytp-panel-header"><button type="button" class="ytp-panel-back-button">Back to previous menu</button><h2 class="ytp-panel-title">Playback speed</h2></div>
-      <div class="ytp-variable-speed-panel-content"><input aria-label="YouTube speed slider" type="range"></div>
-    </div>
-  </div>
-</main>
-<ytd-video-description-transcript-section-renderer><button type="button" id="transcript">Show transcript</button></ytd-video-description-transcript-section-renderer>
-<ytd-engagement-panel-section-list-renderer target-id="PAmodern_transcript_view" visibility="ENGAGEMENT_PANEL_VISIBILITY_HIDDEN" hidden>
-  <transcript-segment-view-model><div class="ytwTranscriptSegmentViewModelTimestamp">0:12</div><span role="text">First &amp; second.</span></transcript-segment-view-model>
-  <transcript-segment-view-model><div class="ytwTranscriptSegmentViewModelTimestamp">0:15</div><span role="text">Third line.</span></transcript-segment-view-model>
-</ytd-engagement-panel-section-list-renderer>
-</ytd-watch-flexy>
-<script>
-  const gear = document.querySelector('.ytp-settings-button');
-  const popup = document.querySelector('.ytp-settings-menu');
-  const general = document.querySelector('#main-settings');
-  const speed = document.querySelector('#speed-settings');
-  gear.addEventListener('click', () => { popup.hidden = !popup.hidden; showSpeed(false); });
-  function showSpeed(on) { general.hidden = on; speed.hidden = !on; }
-  document.querySelector('#show-speed').addEventListener('click', () => showSpeed(true));
-  document.querySelector('.ytp-panel-back-button').addEventListener('click', () => showSpeed(false));
-  document.querySelector('.ytp-size-button').addEventListener('click', () => {
-    document.querySelector('ytd-watch-flexy').toggleAttribute('theater');
-  });
-  document.querySelector('.ytp-fullscreen-button').addEventListener('click', () => {
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void document.querySelector('#movie_player').requestFullscreen();
-  });
-  document.querySelector('#transcript').addEventListener('click', () => {
-    const panel = document.querySelector('[target-id="PAmodern_transcript_view"]');
-    panel.hidden = false;
-    panel.setAttribute('visibility', 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED');
-  });
-</script>
+  <meta charset="utf-8" />
+  <title>Frametica video fixture</title>
+  <style>
+    ytd-watch-flexy {
+      display: block;
+    }
+    #movie_player {
+      width: 480px;
+      position: relative;
+      background: #202124;
+      color: white;
+    }
+    video {
+      width: 100%;
+      display: block;
+    }
+    .controls {
+      display: flex;
+      justify-content: space-between;
+    }
+    .ytp-left-controls,
+    .ytp-right-controls,
+    .ytp-right-controls-left,
+    .ytp-right-controls-right {
+      display: flex;
+      min-height: 36px;
+      align-items: center;
+    }
+    .ytp-button {
+      border: 0;
+      color: #fff;
+      background: transparent;
+      width: 40px;
+      height: 36px;
+    }
+    .ytp-settings-menu {
+      width: 330px;
+    }
+  </style>
+  <ytd-watch-flexy>
+    <main id="movie_player">
+      <video class="html5-main-video" src="/test-video.webm" preload="auto" muted></video>
+      <div class="controls">
+        <div class="ytp-left-controls"><button type="button">Play</button></div>
+        <div class="ytp-right-controls">
+          <div class="ytp-right-controls-left">
+            <button type="button">CC</button
+            ><button type="button" class="ytp-settings-button" aria-label="YouTube settings">⚙</button>
+          </div>
+          <div class="ytp-right-controls-right">
+            <button type="button" class="ytp-size-button">Theater mode</button
+            ><button type="button" class="ytp-fullscreen-button">Full screen</button>
+          </div>
+        </div>
+      </div>
+      <div class="ytp-settings-menu" hidden>
+        <div class="ytp-panel" id="main-settings">
+          <button type="button" id="show-speed" class="ytp-menuitem" aria-haspopup="true" aria-label="Playback speed">
+            <span class="ytp-menuitem-label">Playback speed</span
+            ><span class="ytp-menuitem-content">Normal</span></button
+          ><button type="button">Quality</button>
+        </div>
+        <div class="ytp-panel" id="speed-settings" hidden>
+          <div class="ytp-panel-header">
+            <button type="button" class="ytp-panel-back-button">Back to previous menu</button>
+            <h2 class="ytp-panel-title">Playback speed</h2>
+          </div>
+          <div class="ytp-variable-speed-panel-content"><input aria-label="YouTube speed slider" type="range" /></div>
+        </div>
+      </div>
+    </main>
+    <ytd-video-description-transcript-section-renderer
+      ><button type="button" id="transcript">Show transcript</button></ytd-video-description-transcript-section-renderer
+    >
+    <ytd-engagement-panel-section-list-renderer
+      target-id="PAmodern_transcript_view"
+      visibility="ENGAGEMENT_PANEL_VISIBILITY_HIDDEN"
+      hidden
+    >
+      <transcript-segment-view-model
+        ><div class="ytwTranscriptSegmentViewModelTimestamp">0:12</div>
+        <span role="text">First &amp; second.</span></transcript-segment-view-model
+      >
+      <transcript-segment-view-model
+        ><div class="ytwTranscriptSegmentViewModelTimestamp">0:15</div>
+        <span role="text">Third line.</span></transcript-segment-view-model
+      >
+    </ytd-engagement-panel-section-list-renderer>
+  </ytd-watch-flexy>
+  <script>
+    const gear = document.querySelector('.ytp-settings-button');
+    const popup = document.querySelector('.ytp-settings-menu');
+    const general = document.querySelector('#main-settings');
+    const speed = document.querySelector('#speed-settings');
+    gear.addEventListener('click', () => {
+      popup.hidden = !popup.hidden;
+      showSpeed(false);
+    });
+    function showSpeed(on) {
+      general.hidden = on;
+      speed.hidden = !on;
+    }
+    document.querySelector('#show-speed').addEventListener('click', () => showSpeed(true));
+    document.querySelector('.ytp-panel-back-button').addEventListener('click', () => showSpeed(false));
+    document.querySelector('.ytp-size-button').addEventListener('click', () => {
+      document.querySelector('ytd-watch-flexy').toggleAttribute('theater');
+    });
+    document.querySelector('.ytp-fullscreen-button').addEventListener('click', () => {
+      if (document.fullscreenElement) void document.exitFullscreen();
+      else void document.querySelector('#movie_player').requestFullscreen();
+    });
+    document.querySelector('#transcript').addEventListener('click', () => {
+      const panel = document.querySelector('[target-id="PAmodern_transcript_view"]');
+      panel.hidden = false;
+      panel.setAttribute('visibility', 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED');
+    });
+  </script>
 </html>

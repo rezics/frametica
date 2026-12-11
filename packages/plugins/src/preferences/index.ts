@@ -10,7 +10,7 @@ export interface PreferencesStorage {
 }
 
 function record(value: unknown): Record<string, unknown> {
-  return typeof value === 'object' && value !== null ? value as Record<string, unknown> : {};
+  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
 }
 
 export async function createPreferences(
@@ -23,16 +23,21 @@ export async function createPreferences(
   function normalize(value: unknown): Preferences {
     const { enabled, speedStep, speedPanel, speedPresets } = record(value);
     const flags = record(enabled);
-    const saved = Array.isArray(speedPresets) ? speedPresets.filter((item): item is number =>
-      typeof item === 'number' && Number.isFinite(item) && item > 0) : initialSpeeds;
+    const saved = Array.isArray(speedPresets)
+      ? speedPresets.filter((item): item is number => typeof item === 'number' && Number.isFinite(item) && item > 0)
+      : initialSpeeds;
     return Object.freeze({
-      speedStep: typeof speedStep === 'number' && Number.isFinite(speedStep) && speedStep >= 0.05 && speedStep <= 1
-        ? Math.round(speedStep * 100) / 100 : defaultStep,
+      speedStep:
+        typeof speedStep === 'number' && Number.isFinite(speedStep) && speedStep >= 0.05 && speedStep <= 1
+          ? Math.round(speedStep * 100) / 100
+          : defaultStep,
       speedPanel: speedPanel === 'advanced' ? 'advanced' : 'native',
       speedPresets: Object.freeze([...new Set(saved)].sort((first, second) => first - second)),
-      enabled: Object.freeze(Object.fromEntries(features.map(({ id, defaultEnabled }) => [
-        id, typeof flags[id] === 'boolean' ? flags[id] : defaultEnabled,
-      ]))),
+      enabled: Object.freeze(
+        Object.fromEntries(
+          features.map(({ id, defaultEnabled }) => [id, typeof flags[id] === 'boolean' ? flags[id] : defaultEnabled]),
+        ),
+      ),
     });
   }
   let stored: unknown;
@@ -46,7 +51,9 @@ export async function createPreferences(
   const changed = notifications();
 
   return {
-    initiallyDisabled: Object.entries(current.enabled).filter(([, enabled]) => !enabled).map(([id]) => id),
+    initiallyDisabled: Object.entries(current.enabled)
+      .filter(([, enabled]) => !enabled)
+      .map(([id]) => id),
     plugin: definePlugin({
       id: 'preferences',
       provides: [preferences],

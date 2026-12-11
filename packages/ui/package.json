@@ -1,0 +1,21 @@
+{
+  "name": "@frametica/ui",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "exports": {
+    "./button": "./src/shadcn/button.tsx",
+    "./dialog": "./src/shadcn/dialog.tsx",
+    "./switch": "./src/shadcn/switch.tsx",
+    "./icons": "./src/icons.ts",
+    "./surface": "./src/surface.tsx",
+    "./tools": "./src/tools.ts",
+    "./tool-card": "./src/tool-card.tsx"
+  },
+  "dependencies": {
+    "@base-ui/react": "1.9.0",
+    "@frametica/core": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

@@ -31,7 +31,10 @@ export const youtubeWebFullscreen = definePlugin({
 
     function exit() {
       if (!active) return;
-      const { player: { root }, popover } = active;
+      const {
+        player: { root },
+        popover,
+      } = active;
       active = undefined;
       if (popover) {
         if (root.matches(':popover-open')) root.hidePopover();
@@ -70,21 +73,38 @@ export const youtubeWebFullscreen = definePlugin({
       else if (player && view.mode() !== 'fullscreen') enter(player);
     });
 
-    ctx.onDispose(service.watch(() => {
-      const current = service.current();
-      if (active && (current?.root !== active.player.root || current.mediaId !== active.player.mediaId)) exit();
-    }));
-    ctx.onDispose(view.watch(() => { if (view.mode() === 'fullscreen') exit(); }));
-    document.addEventListener('click', (event) => {
-      if (!active || !(event.target instanceof Element) || !active.player.root.contains(event.target)) return;
-      if (event.target.closest('.ytp-size-button, .ytp-fullscreen-button')) exit();
-    }, { capture: true, signal: ctx.signal });
-    document.addEventListener('keydown', (event) => {
-      if (!active || event.key !== 'Escape' || event.defaultPrevented) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
+    ctx.onDispose(
+      service.watch(() => {
+        const current = service.current();
+        if (active && (current?.root !== active.player.root || current.mediaId !== active.player.mediaId)) exit();
+      }),
+    );
+    ctx.onDispose(
+      view.watch(() => {
+        if (view.mode() === 'fullscreen') exit();
+      }),
+    );
+    document.addEventListener(
+      'click',
+      (event) => {
+        if (!active || !(event.target instanceof Element) || !active.player.root.contains(event.target)) return;
+        if (event.target.closest('.ytp-size-button, .ytp-fullscreen-button')) exit();
+      },
+      { capture: true, signal: ctx.signal },
+    );
+    document.addEventListener(
+      'keydown',
+      (event) => {
+        if (!active || event.key !== 'Escape' || event.defaultPrevented) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        exit();
+      },
+      { capture: true, signal: ctx.signal },
+    );
+    ctx.onDispose(() => {
       exit();
-    }, { capture: true, signal: ctx.signal });
-    ctx.onDispose(() => { exit(); style.remove(); });
+      style.remove();
+    });
   },
 });

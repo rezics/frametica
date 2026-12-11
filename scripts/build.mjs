@@ -1,35 +1,50 @@
 import { build } from 'esbuild';
+import tailwind from '@tailwindcss/postcss';
+import postcss from 'postcss';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const { version, license } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 const iconLicense = await readFile(new URL('../licenses/lucide.txt', import.meta.url), 'utf8');
+const shadcnLicense = await readFile(new URL('../licenses/shadcn.txt', import.meta.url), 'utf8');
+const uiNotices = await readFile(new URL('../licenses/ui-dependencies.txt', import.meta.url), 'utf8');
 const upstream = 'https://github.com/rezics/frametica';
 const source = process.env.FRAMETICA_SOURCE_URL || `${upstream}/tree/v${version}`;
 if (!/^https:\/\/[^\s]+$/.test(source)) throw new Error('FRAMETICA_SOURCE_URL must be an HTTPS URL');
 
-const outputs = new Map([
-  ['default', 'frametica.user.js'],
-  ['youtube', 'frametica.youtube.user.js'],
-]);
+const presets = JSON.parse(
+  await readFile(new URL('../packages/userscript/src/presets/metadata.json', import.meta.url), 'utf8'),
+);
 const args = process.argv.slice(2);
-if (args.length && (args.length !== 2 || args[0] !== '--preset' || !outputs.has(args[1]))) {
-  throw new Error('Usage: pnpm build [--preset default|youtube]');
+if (args.length && (args.length !== 2 || args[0] !== '--preset' || !Object.hasOwn(presets, args[1]))) {
+  throw new Error(`Usage: pnpm build [--preset ${Object.keys(presets).join('|')}]`);
 }
-const selected = args.length ? [[args[1], outputs.get(args[1])]] : [...outputs];
+const selected = args.length ? [presets[args[1]]] : Object.values(presets);
+const theme = fileURLToPath(new URL('../packages/ui/src/frametica.css', import.meta.url));
+const sheet = await postcss([tailwind({ base: root, optimize: true })]).process(await readFile(theme, 'utf8'), {
+  from: theme,
+});
+// Browsers can ignore @property registrations inside shadow roots. Scope Tailwind's defaults to each surface.
+const shadowDefaults = postcss.rule({ selector: '*, ::before, ::after, ::backdrop' });
+sheet.root.walkAtRules('property', (rule) => {
+  if (!rule.params.startsWith('--tw-')) return;
+  const initial = rule.nodes?.find((node) => node.type === 'decl' && node.prop === 'initial-value');
+  shadowDefaults.append(postcss.decl({ prop: rule.params, value: initial?.value ?? 'initial' }));
+  rule.remove();
+});
+sheet.root.prepend(postcss.atRule({ name: 'layer', params: 'frametica-properties', nodes: [shadowDefaults] }));
+const shadowCss = sheet.root.toString();
+const embeddedTheme = {
+  name: 'frametica-shadow-styles',
+  setup(esbuild) {
+    esbuild.onLoad({ filter: /[/\\]frametica\.css$/ }, () => ({ contents: shadowCss, loader: 'text' }));
+  },
+};
 
-for (const [id, output] of selected) {
+for (const preset of selected) {
+  const { id, file } = preset;
   const entry = `./packages/userscript/src/presets/${id}.ts`;
-  const metadata = await build({
-    absWorkingDir: root,
-    entryPoints: [entry],
-    bundle: true,
-    format: 'esm',
-    write: false,
-    platform: 'node',
-  });
-  const { default: preset } = await import(`data:text/javascript;base64,${Buffer.from(metadata.outputFiles[0].contents).toString('base64')}`);
   const header = [
     '// ==UserScript==',
     `// @name         ${preset.name}`,
@@ -51,6 +66,8 @@ for (const [id, output] of selected) {
     `// SPDX-License-Identifier: ${license}`,
     `// Corresponding source: ${source}`,
     `/*! Lucide 0.545.0\n${iconLicense.trimEnd()}\n*/`,
+    `/*! shadcn/ui\n${shadcnLicense.trimEnd()}\n*/`,
+    `/*! UI dependency notices\n${uiNotices.trimEnd()}\n*/`,
   ].join('\n');
   await build({
     absWorkingDir: root,
@@ -63,11 +80,13 @@ for (const [id, output] of selected) {
     },
     bundle: true,
     format: 'iife',
-    target: ['chrome110', 'firefox115'],
+    target: ['chrome111', 'firefox128'],
+    plugins: [embeddedTheme],
+    define: { 'process.env.NODE_ENV': '"production"' },
     minify: true,
     banner: { js: header },
     legalComments: 'inline',
-    outfile: `dist/${output}`,
+    outfile: `dist/${file}`,
     logLevel: 'info',
   });
 }

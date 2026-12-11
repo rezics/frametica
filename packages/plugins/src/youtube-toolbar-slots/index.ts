@@ -18,7 +18,8 @@ export const youtubeToolbarSlots = definePlugin({
         const right = player.root.querySelector<HTMLElement>('.ytp-right-controls');
         return right?.querySelector<HTMLElement>(':scope > .ytp-right-controls-left') ?? right ?? undefined;
       },
-      fullscreenAnchor: (player) => player.root.querySelector<HTMLElement>('.ytp-right-controls .ytp-fullscreen-button') ?? undefined,
+      fullscreenAnchor: (player) =>
+        player.root.querySelector<HTMLElement>('.ytp-right-controls .ytp-fullscreen-button') ?? undefined,
       settings,
       speedPane(player) {
         const menu = settings(player);
@@ -26,12 +27,13 @@ export const youtubeToolbarSlots = definePlugin({
         const modern = menu.querySelector<HTMLElement>('.ytp-variable-speed-panel-content');
         if (modern?.closest('.ytp-panel')?.getClientRects().length) return modern;
         // Older players use a radio list. Identify speed options independently of the page language.
-        return [...menu.querySelectorAll<HTMLElement>('.ytp-panel-menu')].find((pane) =>
-          pane.parentElement?.querySelector('.ytp-panel-back-button') &&
-          (pane.hasAttribute('data-frametica-native-speed') || pane.getClientRects().length) &&
-          [...pane.querySelectorAll('[role="menuitemradio"] .ytp-menuitem-label')].filter((item) =>
-            /^\d+[.,]\d+\s*[x×]?$/i.test(item.textContent?.trim() ?? ''),
-          ).length >= 3,
+        return [...menu.querySelectorAll<HTMLElement>('.ytp-panel-menu')].find(
+          (pane) =>
+            pane.parentElement?.querySelector('.ytp-panel-back-button') &&
+            (pane.hasAttribute('data-frametica-native-speed') || pane.getClientRects().length) &&
+            [...pane.querySelectorAll('[role="menuitemradio"] .ytp-menuitem-label')].filter((item) =>
+              /^\d+[.,]\d+\s*[x×]?$/i.test(item.textContent?.trim() ?? ''),
+            ).length >= 3,
         );
       },
     });
