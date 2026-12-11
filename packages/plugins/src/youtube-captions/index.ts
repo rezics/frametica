@@ -1,10 +1,11 @@
-import { captionProvider } from '@frametica/contracts';
-import type { CaptionCue, Player } from '@frametica/contracts';
+import { captionProvider, preferences } from '@frametica/contracts';
+import type { CaptionCue, Player, PreferencesService } from '@frametica/contracts';
 import { capability, definePlugin } from '@frametica/core';
 
 const cueSelector = 'ytd-transcript-segment-renderer, transcript-segment-view-model';
 const transcriptIds = new Set(['PAmodern_transcript_view', 'engagement-panel-searchable-transcript']);
-const transcriptTab = '[role="tab"][aria-label="Transcript"]';
+const transcriptTab =
+  '[role="tab"]:is([aria-label="Transcript"], [aria-label="文字稿"], [aria-label="转写文稿"], [aria-label="文字記錄"])';
 const timelinePanel = 'engagement-panel-timeline-view-consolidated';
 
 export const youtubeTranscript = capability<{
@@ -101,7 +102,7 @@ function currentPanel(player: Player, includeInactive = false) {
   });
 }
 
-async function openPanel(player: Player, signal: AbortSignal) {
+async function openPanel(player: Player, signal: AbortSignal, settings: PreferencesService) {
   const current = currentPanel(player);
   if (current) return current;
   const opener = () =>
@@ -111,16 +112,25 @@ async function openPanel(player: Player, signal: AbortSignal) {
     watchScope(player)?.querySelector<HTMLElement>('#description-inline-expander #expand')?.click();
   const show = await waitFor(opener, signal, 3000);
   if (!show || show.disabled || show.getAttribute('aria-disabled') === 'true')
-    throw new Error('YouTube has no transcript available for this video.');
+    throw new Error(
+      settings.get().appearance.language === 'zh'
+        ? 'YouTube 未提供此视频的文字稿。'
+        : 'YouTube has no transcript available for this video.',
+    );
   signal.throwIfAborted();
   show.click();
   const panel = await waitFor(() => currentPanel(player), signal, 7000);
-  if (!panel) throw new Error('YouTube did not open the transcript. Try Show transcript in the video description.');
+  if (!panel)
+    throw new Error(
+      settings.get().appearance.language === 'zh'
+        ? 'YouTube 未打开文字稿，请尝试从视频简介打开。'
+        : 'YouTube did not open the transcript. Try Show transcript in the video description.',
+    );
   return panel;
 }
 
-async function readTranscript(player: Player, signal: AbortSignal) {
-  const panel = await openPanel(player, signal);
+async function readTranscript(player: Player, signal: AbortSignal, settings: PreferencesService) {
+  const panel = await openPanel(player, signal, settings);
   const cues = await waitFor(
     () => {
       const result = readCues(panel);
@@ -129,15 +139,23 @@ async function readTranscript(player: Player, signal: AbortSignal) {
     signal,
     9000,
   );
-  if (!cues) throw new Error('YouTube did not load the transcript.');
+  if (!cues)
+    throw new Error(
+      settings.get().appearance.language === 'zh' ? 'YouTube 未加载文字稿。' : 'YouTube did not load the transcript.',
+    );
   return cues;
 }
 
 export const youtubeCaptions = definePlugin({
   id: 'youtube-captions',
+  requires: [preferences],
   provides: [captionProvider, youtubeTranscript],
   activate(ctx) {
-    ctx.provide(captionProvider, { read: readTranscript });
-    ctx.provide(youtubeTranscript, { current: currentPanel, open: openPanel });
+    const settings = ctx.get(preferences);
+    ctx.provide(captionProvider, { read: (player, signal) => readTranscript(player, signal, settings) });
+    ctx.provide(youtubeTranscript, {
+      current: currentPanel,
+      open: (player, signal) => openPanel(player, signal, settings),
+    });
   },
 });

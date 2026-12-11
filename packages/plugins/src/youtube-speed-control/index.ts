@@ -3,7 +3,7 @@ import { definePlugin } from '@frametica/core';
 import { element, observeDocument, onNextFrame } from '../shared/dom';
 import { youtubeControls } from '../youtube-toolbar-slots';
 import { createNativeSpeedDisplay } from './native-display';
-import { createSpeedList, speedModeButton } from './speed-list';
+import { createSpeedList } from './speed-list';
 
 const nativeFooterHeight = 64;
 const styles = `
@@ -58,8 +58,6 @@ export const youtubeSpeedControl = definePlugin({
     const nativeDisplay = createNativeSpeedDisplay();
     const footer = element('div');
     footer.className = 'frametica-speed-switch';
-    const more = speedModeButton('Advanced Mode', 'forward');
-    footer.append(more);
     const defaultPanel = (): 'native' | 'advanced' =>
       settings.options('playback-speed').speedPanel === 'advanced' ? 'advanced' : 'native';
     let mode = defaultPanel();
@@ -80,6 +78,11 @@ export const youtubeSpeedControl = definePlugin({
         more.focus();
       },
     );
+    const { more } = list;
+    footer.append(more);
+    const localize = () => list.setLanguage(settings.get().appearance.language);
+    localize();
+    ctx.onDispose(settings.watch(localize));
     const style = element('style', styles);
     document.head.append(style);
 

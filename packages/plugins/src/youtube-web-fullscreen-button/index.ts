@@ -1,4 +1,4 @@
-import { players, playerView, toggleWebFullscreen } from '@frametica/contracts';
+import { players, playerView, preferences, toggleWebFullscreen } from '@frametica/contracts';
 import { definePlugin } from '@frametica/core';
 import { element, observeDocument, onNextFrame } from '../shared/dom';
 import { icon } from '../shared/icons';
@@ -7,9 +7,10 @@ import { youtubeControls } from '../youtube-toolbar-slots';
 
 export const youtubeWebFullscreenButton = definePlugin({
   id: 'youtube-web-fullscreen-button',
-  requires: [players, playerView, toggleWebFullscreen, youtubeControls],
+  requires: [players, playerView, preferences, toggleWebFullscreen, youtubeControls],
   activate(ctx) {
     const service = ctx.get(players);
+    const settings = ctx.get(preferences);
     const view = ctx.get(playerView);
     const slots = ctx.get(youtubeControls);
     const toggle = ctx.get(toggleWebFullscreen);
@@ -29,9 +30,19 @@ export const youtubeWebFullscreenButton = definePlugin({
         return;
       }
       const active = mode === 'web-fullscreen';
-      if (lastActive !== active) {
+      const { language } = settings.get().appearance;
+      if (lastActive !== active || button.lang !== language) {
+        hideTooltip();
         lastActive = active;
-        const label = active ? 'Exit web fullscreen' : 'Web fullscreen';
+        button.lang = language;
+        const label =
+          language === 'zh'
+            ? active
+              ? '退出网页全屏'
+              : '网页全屏'
+            : active
+              ? 'Exit web fullscreen'
+              : 'Web fullscreen';
         button.setAttribute('aria-label', label);
         button.setAttribute('aria-pressed', String(active));
         button.replaceChildren(icon(active ? 'minimize' : 'maximize', 24));
@@ -51,6 +62,7 @@ export const youtubeWebFullscreenButton = definePlugin({
     observeDocument(schedule, ctx.signal);
     ctx.onDispose(service.watch(schedule));
     ctx.onDispose(view.watch(schedule));
+    ctx.onDispose(settings.watch(schedule));
     ctx.onDispose(() => button.remove());
     schedule();
   },

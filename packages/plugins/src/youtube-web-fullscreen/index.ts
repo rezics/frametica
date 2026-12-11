@@ -77,6 +77,7 @@ export const youtubeWebFullscreen = definePlugin({
       ctx.get(shortcuts).register({
         id: 'player.toggle-web-fullscreen',
         label: 'Web fullscreen',
+        zh: '网页全屏',
         defaults: ['w', 'escape'],
         when: (_player, binding) => (binding.defaultKey === 'escape' ? !!active : view.mode() !== 'fullscreen'),
         run: toggle,

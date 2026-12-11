@@ -1,4 +1,4 @@
-import { frameGallery, players } from '@frametica/contracts';
+import { frameGallery, players, preferences } from '@frametica/contracts';
 import { definePlugin } from '@frametica/core';
 import { element, observeDocument, onNextFrame } from '../shared/dom';
 import { icon } from '../shared/icons';
@@ -7,16 +7,16 @@ import { youtubeControls } from '../youtube-toolbar-slots';
 
 export const youtubeFrameCapture = definePlugin({
   id: 'youtube-frame-capture',
-  requires: [frameGallery, players, youtubeControls],
+  requires: [frameGallery, players, preferences, youtubeControls],
   activate(ctx) {
     const service = ctx.get(players);
+    const settings = ctx.get(preferences);
     const gallery = ctx.get(frameGallery);
     const slots = ctx.get(youtubeControls);
     const button = element('button');
     button.type = 'button';
     button.className = 'ytp-button frametica-player-button';
     button.dataset.frameticaCapture = '';
-    button.setAttribute('aria-label', 'Capture video frame');
     button.append(icon('camera', 24));
     const hideTooltip = playerTooltip(button, ctx.signal);
     const notice = element('span');
@@ -41,6 +41,12 @@ export const youtubeFrameCapture = definePlugin({
         button.remove();
         notice.remove();
         return;
+      }
+      const { language } = settings.get().appearance;
+      if (button.lang !== language) {
+        hideTooltip();
+        button.lang = notice.lang = language;
+        button.setAttribute('aria-label', language === 'zh' ? '视频截图' : 'Capture video frame');
       }
       for (const old of group.querySelectorAll(':scope > [data-frametica-capture]')) {
         if (old !== button) old.remove();
@@ -68,7 +74,12 @@ export const youtubeFrameCapture = definePlugin({
           await gallery.capture(player.id);
         } catch (error) {
           if (sameVideo()) {
-            notice.textContent = error instanceof Error ? error.message : 'Could not save this frame.';
+            notice.textContent =
+              settings.get().appearance.language === 'zh'
+                ? '无法保存视频截图。'
+                : error instanceof Error
+                  ? error.message
+                  : 'Could not save this frame.';
             window.clearTimeout(timer);
             timer = window.setTimeout(() => {
               notice.textContent = '';
@@ -85,6 +96,7 @@ export const youtubeFrameCapture = definePlugin({
     const schedule = onNextFrame(mount, ctx.signal);
     observeDocument(schedule, ctx.signal);
     ctx.onDispose(service.watch(schedule));
+    ctx.onDispose(settings.watch(schedule));
     ctx.onDispose(() => {
       window.clearTimeout(timer);
       button.remove();

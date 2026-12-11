@@ -1,33 +1,33 @@
-import type { speedPresets } from '@frametica/contracts';
+import type { Appearance, speedPresets } from '@frametica/contracts';
 import type { Capability } from '@frametica/core';
 import { element } from '../shared/dom';
 import { icon } from '../shared/icons';
 
 type Presets = typeof speedPresets extends Capability<infer Value> ? Value : never;
 
-export function speedModeButton(label: string, direction: 'forward' | 'back') {
-  const button = element('button', label);
+function speedModeButton(direction: 'forward' | 'back') {
+  const button = element('button');
+  const label = element('span');
   button.type = 'button';
   button.className = 'ytp-button frametica-speed-mode-button';
   button.dataset.direction = direction;
   const arrow = element('span');
   arrow.className = 'frametica-speed-arrow';
   arrow.setAttribute('aria-hidden', 'true');
-  if (direction === 'back') button.prepend(arrow);
-  else button.append(arrow);
-  return button;
+  if (direction === 'back') button.append(arrow, label);
+  else button.append(label, arrow);
+  return { button, label };
 }
 
 export function createSpeedList(presets: Presets, apply: (speed: number) => void, nativeMode: () => void) {
   const panel = element('div');
   panel.className = 'frametica-speed-list';
   panel.setAttribute('role', 'group');
-  panel.setAttribute('aria-label', 'Advanced playback speed');
   const list = element('ul');
-  list.setAttribute('aria-label', 'Saved playback speeds');
   const buttons = new Map<number, { row: HTMLLIElement; select: HTMLButtonElement; remove: HTMLButtonElement }>();
-  const back = speedModeButton('Native Mode', 'back');
-  back.addEventListener('click', nativeMode);
+  const more = speedModeButton('forward');
+  const back = speedModeButton('back');
+  back.button.addEventListener('click', nativeMode);
   const toolbar = element('div');
   toolbar.className = 'frametica-speed-toolbar';
   const form = element('form');
@@ -36,24 +36,44 @@ export function createSpeedList(presets: Presets, apply: (speed: number) => void
   input.type = 'number';
   input.step = 'any';
   input.required = true;
-  input.placeholder = 'e.g. 1.3';
-  input.setAttribute('aria-label', 'New playback speed');
   const add = element('button');
   add.className = 'ytp-button frametica-speed-add';
   add.type = 'button';
-  add.title = 'Add speed';
-  add.setAttribute('aria-label', 'Add speed');
   add.append(icon('plus', 16));
   form.append(input);
   toolbar.append(add, form);
   const status = element('div');
   status.setAttribute('role', 'status');
-  panel.append(back, toolbar, list, status);
+  panel.append(back.button, toolbar, list, status);
   let saving = false;
   let activeRate = 1;
 
-  function describe(error: unknown) {
-    status.textContent = error instanceof Error ? error.message : 'Could not change playback speed.';
+  function labelRow(rate: number, select: HTMLButtonElement, remove: HTMLButtonElement) {
+    const chinese = panel.lang === 'zh';
+    select.setAttribute('aria-label', chinese ? `以 ${rate}× 播放` : `Play at ${rate}×`);
+    remove.title = chinese ? `删除 ${rate}×` : `Remove ${rate}×`;
+    remove.setAttribute('aria-label', remove.title);
+  }
+
+  function setLanguage(language: Appearance['language']) {
+    if (panel.lang === language) return;
+    const chinese = language === 'zh';
+    panel.lang = more.button.lang = language;
+    panel.setAttribute('aria-label', chinese ? '高级倍速设置' : 'Advanced playback speed');
+    list.setAttribute('aria-label', chinese ? '已保存的倍速' : 'Saved playback speeds');
+    more.label.textContent = chinese ? '高级模式' : 'Advanced Mode';
+    back.label.textContent = chinese ? '原生模式' : 'Native Mode';
+    input.placeholder = chinese ? '如 1.3' : 'e.g. 1.3';
+    input.setAttribute('aria-label', chinese ? '新倍速' : 'New playback speed');
+    add.title = chinese ? '添加倍速' : 'Add speed';
+    add.setAttribute('aria-label', add.title);
+    for (const [rate, { select, remove }] of buttons) labelRow(rate, select, remove);
+    status.textContent = '';
+  }
+
+  function describe(error: unknown, chinese: string) {
+    status.textContent =
+      panel.lang === 'zh' ? chinese : error instanceof Error ? error.message : 'Could not change playback speed.';
   }
 
   function dismissEditor() {
@@ -70,7 +90,7 @@ export function createSpeedList(presets: Presets, apply: (speed: number) => void
     try {
       await action();
     } catch (error) {
-      describe(error);
+      describe(error, '无法保存倍速设置。');
       return;
     } finally {
       saving = false;
@@ -84,21 +104,19 @@ export function createSpeedList(presets: Presets, apply: (speed: number) => void
     const row = element('li');
     const select = element('button', `${rate}×`);
     select.type = 'button';
-    select.setAttribute('aria-label', `Play at ${rate}×`);
     select.className = 'ytp-button frametica-speed-select';
     select.addEventListener('click', () => {
       try {
         apply(rate);
         status.textContent = '';
       } catch (error) {
-        describe(error);
+        describe(error, '无法切换到此倍速。');
       }
     });
     const remove = element('button');
     remove.type = 'button';
     remove.className = 'ytp-button frametica-speed-remove';
-    remove.setAttribute('aria-label', `Remove ${rate}×`);
-    remove.title = `Remove ${rate}×`;
+    labelRow(rate, select, remove);
     remove.append(icon('x', 14));
     remove.addEventListener('click', () => {
       const neighbor = row.nextElementSibling ?? row.previousElementSibling;
@@ -137,8 +155,12 @@ export function createSpeedList(presets: Presets, apply: (speed: number) => void
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const rate = input.valueAsNumber;
+    if (!Number.isFinite(rate) || rate <= 0) {
+      status.textContent = panel.lang === 'zh' ? '请输入大于零的倍速。' : 'Enter a playback speed greater than zero.';
+      return;
+    }
     if (presets.list().includes(rate)) {
-      status.textContent = 'That speed is already saved.';
+      status.textContent = panel.lang === 'zh' ? '该倍速已保存。' : 'That speed is already saved.';
       return;
     }
     void save(
@@ -184,6 +206,8 @@ export function createSpeedList(presets: Presets, apply: (speed: number) => void
 
   return {
     panel,
+    more: more.button,
+    setLanguage,
     refresh,
     dismissEditor,
     focus() {

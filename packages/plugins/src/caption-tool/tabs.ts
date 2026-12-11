@@ -1,3 +1,4 @@
+import type { PreferencesService } from '@frametica/contracts';
 import { element } from '../shared/dom';
 
 export const subtitleTabStyle = `
@@ -21,15 +22,16 @@ export function mountSubtitleTab(
   panel: HTMLElement,
   body: HTMLElement,
   host: HTMLElement,
+  settings: PreferencesService,
   render: (active: boolean) => void,
 ) {
   const nativeBar = panel.querySelector<HTMLElement>('[role="tablist"]:has([role="tab"])');
   const bar = nativeBar ?? element('div');
+  let transcriptTab: HTMLButtonElement | undefined;
   if (!nativeBar) {
     bar.className = 'frametica-subtitle-tablist';
     bar.setAttribute('role', 'tablist');
-    bar.setAttribute('aria-label', 'Subtitles and transcript');
-    const transcriptTab = element('button', 'Transcript');
+    transcriptTab = element('button');
     transcriptTab.type = 'button';
     transcriptTab.setAttribute('role', 'tab');
     transcriptTab.setAttribute('aria-selected', 'true');
@@ -44,7 +46,7 @@ export function mountSubtitleTab(
   tab.setAttribute('aria-controls', host.id);
   tab.setAttribute('aria-selected', 'false');
   const shape = element('span');
-  const label = element('span', 'Subtitle');
+  const label = element('span');
   shape.append(label);
   tab.append(shape);
   const wrapper = element('div');
@@ -58,6 +60,20 @@ export function mountSubtitleTab(
   }
   bar.append(nativeBar ? wrapper : tab);
 
+  function localize() {
+    const { language } = settings.get().appearance;
+    if (tab.lang === language) return;
+    const chinese = language === 'zh';
+    tab.lang = language;
+    label.textContent = chinese ? '字幕' : 'Subtitle';
+    if (transcriptTab) {
+      bar.lang = language;
+      bar.setAttribute('aria-label', chinese ? '字幕与文字稿' : 'Subtitles and transcript');
+      transcriptTab.textContent = chinese ? '文字稿' : 'Transcript';
+    }
+  }
+  localize();
+  const unwatch = settings.watch(localize);
   const events = new AbortController();
   let previous: HTMLElement | null = null;
   const selectedNative = () =>
@@ -145,6 +161,7 @@ export function mountSubtitleTab(
       }
     },
     dispose() {
+      unwatch();
       deselect(false);
       events.abort();
       if (nativeBar) wrapper.remove();

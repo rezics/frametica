@@ -1,5 +1,5 @@
-import { players } from '@frametica/contracts';
-import type { CaptionCue, CaptionFormat, Player } from '@frametica/contracts';
+import { players, preferences } from '@frametica/contracts';
+import type { CaptionCue, CaptionFormat, Player, PreferencesService } from '@frametica/contracts';
 import { definePlugin } from '@frametica/core';
 import { Button } from '@frametica/ui/button';
 import { Select } from '@frametica/ui/select';
@@ -19,11 +19,7 @@ import { youtubeControls } from '../youtube-toolbar-slots';
 import { PlaybackTranscript } from './playback';
 import { mountSubtitleTab, subtitleTabStyle } from './tabs';
 
-const formats = [
-  { label: 'WebVTT (.vtt)', value: 'vtt' },
-  { label: 'SubRip (.srt)', value: 'srt' },
-  { label: 'Plain text (.txt)', value: 'txt' },
-] as const;
+type Message = readonly [english: string, chinese: string];
 const chevron = <ChevronDown size={14} aria-hidden="true" />;
 const check = <Check size={14} aria-hidden="true" />;
 const searchSelector =
@@ -34,6 +30,7 @@ function SubtitlePane({
   player,
   active,
   portal,
+  settings,
   stream,
   choose,
 }: {
@@ -41,10 +38,19 @@ function SubtitlePane({
   player: Player;
   active: boolean;
   portal: HTMLElement;
+  settings: PreferencesService;
   stream: ReturnType<typeof watchPlaybackCaptions>;
   choose: (track: YouTubeCaptionTrack, tracks: readonly YouTubeCaptionTrack[], signal: AbortSignal) => Promise<boolean>;
 }) {
   const { mediaId } = player;
+  const { language } = useSyncExternalStore(settings.watch, settings.get).appearance;
+  const chinese = language === 'zh';
+  const t = (en: string, zh: string) => (chinese ? zh : en);
+  const formats = [
+    { label: 'WebVTT (.vtt)', value: 'vtt' },
+    { label: 'SubRip (.srt)', value: 'srt' },
+    { label: t('Plain text (.txt)', '纯文本 (.txt)'), value: 'txt' },
+  ] as const;
   const [native, setNative] = useState<CaptionCue[]>([]);
   const [tracks, setTracks] = useState<YouTubeCaptionTrack[]>([]);
   const [track, setTrack] = useState<YouTubeCaptionTrack>();
@@ -52,7 +58,7 @@ function SubtitlePane({
   const [lateTrack, setLateTrack] = useState<string>();
   const request = useRef<AbortController>(null);
   const [format, setFormat] = useState<CaptionFormat>('vtt');
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState<Message>();
   const captured = useSyncExternalStore(stream.watch, () => (track ? stream.get(mediaId, track) : undefined));
   const cues = track ? captured : tracks.length ? undefined : native;
   const loading = !!track && !captured;
@@ -96,7 +102,7 @@ function SubtitlePane({
       const actual = captionsAreOff() ? undefined : currentTrack(tracks);
       if (actual?.id !== track?.id) {
         setTrack(actual);
-        setStatus('');
+        setStatus(undefined);
         setLateTrack(undefined);
       }
     }, 250);
@@ -120,15 +126,19 @@ function SubtitlePane({
     const abort = new AbortController();
     request.current = abort;
     setSwitching(true);
-    setStatus('');
+    setStatus(undefined);
     setLateTrack(undefined);
     try {
       const confirmed = await choose(next, tracks, abort.signal);
       if (abort.signal.aborted) return;
       if (confirmed) setTrack(next);
-      else setStatus('YouTube did not switch tracks. Try its Subtitles/CC menu.');
+      else
+        setStatus([
+          'YouTube did not switch tracks. Try its Subtitles/CC menu.',
+          'YouTube 未切换字幕，请在播放器的字幕菜单中选择语言。',
+        ]);
     } catch {
-      if (!abort.signal.aborted) setStatus('Could not switch the playback subtitles.');
+      if (!abort.signal.aborted) setStatus(['Could not switch the playback subtitles.', '无法切换播放字幕。']);
     } finally {
       request.current = null;
       if (!abort.signal.aborted) setSwitching(false);
@@ -138,9 +148,12 @@ function SubtitlePane({
     if (!cues?.length) return;
     try {
       await navigator.clipboard.writeText(cues.map(({ text }) => text).join('\n'));
-      setStatus('Subtitles copied.');
+      setStatus(['Subtitles copied.', '字幕已复制。']);
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'Could not copy subtitles.');
+      setStatus([
+        error instanceof Error ? error.message : 'Could not copy subtitles.',
+        '无法复制字幕，请检查剪贴板权限。',
+      ]);
     }
   }
   function save() {
@@ -148,18 +161,18 @@ function SubtitlePane({
     try {
       const { blob, filename } = captionFile(cues, mediaId, format, track?.language);
       downloadBlob(blob, filename);
-      setStatus(`Downloaded ${format.toUpperCase()}.`);
+      setStatus([`Downloaded ${format.toUpperCase()}.`, `已下载 ${format.toUpperCase()} 字幕。`]);
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'Could not export subtitles.');
+      setStatus([error instanceof Error ? error.message : 'Could not export subtitles.', '无法导出字幕。']);
     }
   }
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col gap-2 px-4 pt-2 pb-1 text-sm">
+    <div lang={language} className="flex h-full min-h-0 min-w-0 flex-col gap-2 px-4 pt-2 pb-1 text-sm">
       <div className="fm-transcript-actions" data-language={languages.length ? '' : undefined}>
         {!!languages.length && (
           <>
             <span className="sr-only" id="fm-transcript-language-label">
-              Subtitle language
+              {t('Subtitle language', '字幕语言')}
             </span>
             <Select
               id="fm-transcript-language"
@@ -167,7 +180,7 @@ function SubtitlePane({
               items={languages}
               portal={portal}
               value={track?.id ?? null}
-              placeholder="Subtitle language"
+              placeholder={t('Subtitle language', '字幕语言')}
               compact
               onChange={(value) => {
                 void select(value);
@@ -179,7 +192,7 @@ function SubtitlePane({
           </>
         )}
         <span className="sr-only" id="fm-transcript-format-label">
-          Subtitle download format
+          {t('Subtitle download format', '字幕下载格式')}
         </span>
         <Select
           id="fm-transcript-format"
@@ -196,7 +209,8 @@ function SubtitlePane({
           type="button"
           size="icon-sm"
           variant="outline"
-          aria-label="Copy text"
+          aria-label={t('Copy text', '复制文本')}
+          title={t('Copy text', '复制文本')}
           disabled={switching || loading || !cues?.length}
           onClick={() => {
             void copy();
@@ -208,7 +222,8 @@ function SubtitlePane({
           type="button"
           size="icon-sm"
           variant="outline"
-          aria-label="Download subtitles"
+          aria-label={t('Download subtitles', '下载字幕')}
+          title={t('Download subtitles', '下载字幕')}
           disabled={switching || loading || !cues?.length}
           onClick={save}
         >
@@ -217,12 +232,15 @@ function SubtitlePane({
       </div>
       <p role="status" className="shrink-0 text-xs text-muted-foreground empty:sr-only">
         {switching
-          ? 'Switching playback subtitles…'
+          ? t('Switching playback subtitles…', '正在切换播放字幕…')
           : delayed
-            ? 'The player selected this track. Its subtitle text has not arrived yet.'
+            ? t(
+                'The player selected this track. Its subtitle text has not arrived yet.',
+                '播放器已选择此语言，字幕文本尚未加载。',
+              )
             : loading
-              ? 'Waiting for playback subtitles…'
-              : status}
+              ? t('Waiting for playback subtitles…', '正在等待播放字幕…')
+              : status && t(...status)}
       </p>
       {delayed && (
         <Button
@@ -235,15 +253,16 @@ function SubtitlePane({
             reloadPlaybackTrack();
           }}
         >
-          Reload playback subtitles
+          {t('Reload playback subtitles', '重新加载播放字幕')}
         </Button>
       )}
       <PlaybackTranscript
         player={player}
         cues={cues}
         active={active}
+        chinese={chinese}
         showLiveCaption={!!track}
-        emptyMessage={tracks.length && !track ? 'Choose a subtitle language.' : undefined}
+        emptyMessage={tracks.length && !track ? t('Choose a subtitle language.', '请选择字幕语言。') : undefined}
       />
     </div>
   );
@@ -251,9 +270,10 @@ function SubtitlePane({
 
 export const captionTool = definePlugin({
   id: 'caption-tool',
-  requires: [youtubeTranscript, youtubeControls, players, toolsPanel],
+  requires: [youtubeTranscript, youtubeControls, players, preferences, toolsPanel],
   activate(ctx) {
     const service = ctx.get(players);
+    const settings = ctx.get(preferences);
     const transcript = ctx.get(youtubeTranscript);
     const controls = ctx.get(youtubeControls);
     const stream = watchPlaybackCaptions(() => service.current()?.mediaId, ctx.signal);
@@ -309,13 +329,14 @@ export const captionTool = definePlugin({
       host.setAttribute('aria-labelledby', 'frametica-subtitle-tab');
       body.append(host);
       const ui = createUiSurface(host);
-      const tabs = mountSubtitleTab(panel, body, host, (active) => {
+      const tabs = mountSubtitleTab(panel, body, host, settings, (active) => {
         subtitleSelection = active ? player : undefined;
         ui.render(
           <SubtitlePane
             panel={panel}
             player={player}
             active={active}
+            settings={settings}
             portal={ui.portal}
             stream={stream}
             choose={(track, tracks, signal) =>
@@ -371,7 +392,11 @@ export const captionTool = definePlugin({
             role="alert"
             className="fixed right-5 bottom-5 z-[2147483100] max-w-xs rounded-xl border border-border bg-background p-3 text-sm shadow-surface"
           >
-            {error instanceof Error ? error.message : 'Could not open subtitles.'}
+            {error instanceof Error
+              ? error.message
+              : settings.get().appearance.language === 'zh'
+                ? '无法打开字幕。'
+                : 'Could not open subtitles.'}
           </div>,
         );
         window.clearTimeout(timer);
