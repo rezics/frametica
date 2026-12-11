@@ -61,9 +61,20 @@ function sortPlugins(plugins: readonly Plugin[]) {
   return { ids, sorted };
 }
 
-export function startRuntime(plugins: readonly Plugin[], initiallyDisabled: Iterable<string> = []) {
-  const { ids, sorted } = sortPlugins(plugins);
+export interface RuntimeIssue {
+  readonly id: string;
+  readonly phase: 'activate' | 'dispose';
+  readonly error: unknown;
+}
+
+export function startRuntime(
+  plugins: readonly Plugin[],
+  initiallyDisabled: Iterable<string> = [],
+  report?: (issue: RuntimeIssue) => void,
+) {
+  let graph = sortPlugins(plugins);
   const active = new Map<Plugin, Dispose>();
+  const failed = new Map<Plugin, unknown>();
   const services = new Map<symbol, unknown>();
   let disabled = new Set(initiallyDisabled);
   let disposed = false;
@@ -117,30 +128,67 @@ export function startRuntime(plugins: readonly Plugin[], initiallyDisabled: Iter
     active.set(plugin, dispose);
   }
 
-  function reconcile() {
+  function reconcile(next = graph, disabledIds = disabled) {
     const target = new Set<Plugin>();
-    for (const [plugin, dependencies] of sorted) {
-      if (!disabled.has(plugin.id) && dependencies.every((item) => target.has(item))) {
+    const keep = new Set<Plugin>();
+    for (const [plugin, dependencies] of next.sorted) {
+      if (!disabledIds.has(plugin.id) && dependencies.every((item) => target.has(item))) {
         target.add(plugin);
+        // An unchanged consumer may hold references to a replaced provider.
+        if (active.has(plugin) && dependencies.every((item) => keep.has(item))) keep.add(plugin);
       }
     }
 
-    for (const plugin of [...sorted.keys()].reverse()) {
+    for (const plugin of [...graph.sorted.keys()].reverse()) {
+      if (!target.has(plugin)) failed.delete(plugin);
       const dispose = active.get(plugin);
-      if (dispose && !target.has(plugin)) {
+      if (dispose && !keep.has(plugin)) {
         active.delete(plugin);
-        dispose();
+        try {
+          dispose();
+        } catch (error) {
+          if (!report) throw error;
+          report({ id: plugin.id, phase: 'dispose', error });
+        }
       }
     }
+    graph = next;
+    disabled = disabledIds;
     for (const plugin of target) {
-      if (!active.has(plugin)) activate(plugin);
+      if (active.has(plugin) || failed.has(plugin) || !graph.sorted.get(plugin)?.every((item) => active.has(item)))
+        continue;
+      try {
+        activate(plugin);
+      } catch (error) {
+        if (!report) throw error;
+        failed.set(plugin, error);
+        report({ id: plugin.id, phase: 'activate', error });
+      }
+    }
+  }
+
+  function transition(next: typeof graph, disabledIds: Set<string>) {
+    if (disposed) throw new Error('Plugin runtime is disposed');
+    const previous = graph;
+    const previousDisabled = disabled;
+    try {
+      reconcile(next, disabledIds);
+    } catch (error) {
+      try {
+        reconcile(previous, previousDisabled);
+      } catch (rollbackError) {
+        throw new AggregateError([error, rollbackError], 'Could not restore plugin configuration', {
+          cause: rollbackError,
+        });
+      }
+      throw error;
     }
   }
 
   function dispose() {
     disposed = true;
     const errors: unknown[] = [];
-    for (const plugin of [...sorted.keys()].reverse()) {
+    for (const plugin of [...graph.sorted.keys()].reverse()) {
       const cleanup = active.get(plugin);
       active.delete(plugin);
       try {
@@ -165,29 +213,23 @@ export function startRuntime(plugins: readonly Plugin[], initiallyDisabled: Iter
 
   return {
     dispose,
+    status(plugin: Plugin) {
+      if (failed.has(plugin)) return 'failed';
+      if (active.has(plugin)) return 'active';
+      return disabled.has(plugin.id) ? 'disabled' : 'blocked';
+    },
+    replace(next: readonly Plugin[], disabledIds: Iterable<string> = []) {
+      transition(sortPlugins(next), new Set(disabledIds));
+    },
     setEnabled(changes: Readonly<Record<string, boolean>>) {
       if (disposed) throw new Error('Plugin runtime is disposed');
       const next = new Set(disabled);
       for (const [id, enabled] of Object.entries(changes)) {
-        if (!ids.has(id)) throw new Error(`Unknown plugin ${id}`);
+        if (!graph.ids.has(id)) throw new Error(`Unknown plugin ${id}`);
         if (enabled) next.delete(id);
         else next.add(id);
       }
-      const previous = disabled;
-      disabled = next;
-      try {
-        reconcile();
-      } catch (error) {
-        disabled = previous;
-        try {
-          reconcile();
-        } catch (rollbackError) {
-          throw new AggregateError([error, rollbackError], 'Could not restore plugin configuration', {
-            cause: rollbackError,
-          });
-        }
-        throw error;
-      }
+      transition(graph, next);
     },
   };
 }
