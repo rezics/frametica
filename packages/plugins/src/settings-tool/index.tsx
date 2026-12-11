@@ -12,7 +12,9 @@ export const settingsTool = definePlugin({
       ctx.get(toolsPanel).add({
         id: 'settings',
         label: 'Frametica settings',
+        zh: 'Frametica 设置',
         placement: 'header',
+        scope: 'page',
         icon: <Settings size={16} aria-hidden="true" />,
         open,
       }),

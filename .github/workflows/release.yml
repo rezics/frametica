@@ -49,5 +49,5 @@ jobs:
             gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --draft
           fi
 
-          gh release upload "$GITHUB_REF_NAME" --clobber dist/frametica.user.js dist/frametica.youtube.user.js
+          gh release upload "$GITHUB_REF_NAME" --clobber dist/frametica.user.js dist/frametica.youtube.user.js dist/frametica.bilibili.user.js
           gh release edit "$GITHUB_REF_NAME" --draft=false

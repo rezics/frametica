@@ -1,7 +1,7 @@
 import { managedDownload, scriptInfo, userMenu } from '@frametica/contracts';
 import type { ScriptInfo } from '@frametica/contracts';
-import { definePlugin, startRuntime } from '@frametica/core';
-import { createPreferences } from '@frametica/plugins/preferences';
+import { definePlugin } from '@frametica/core';
+import { startPlatform } from '@frametica/plugins/registry';
 import type { Preset } from './preset';
 
 declare const GM_getValue: ((key: string) => unknown) | undefined;
@@ -72,29 +72,24 @@ export async function runUserscript(preset: Preset, version: string) {
   document.documentElement.setAttribute(owner, preset.id);
   document.documentElement.dataset.frameticaVersion = version;
   const key = `frametica:${preset.id}:settings:v1`;
-  let runtime: ReturnType<typeof startRuntime> | undefined;
   try {
-    const settings = await createPreferences(
-      {
-        async read() {
-          if (typeof GM_getValue === 'function') return GM_getValue(key);
-          const stored = localStorage.getItem(key);
-          return stored ? JSON.parse(stored) : undefined;
-        },
-        async write(value) {
-          if (typeof GM_setValue === 'function') GM_setValue(key, value);
-          else localStorage.setItem(key, JSON.stringify(value));
-        },
+    let stored: unknown;
+    try {
+      stored = typeof GM_getValue === 'function' ? GM_getValue(key) : JSON.parse(localStorage.getItem(key) ?? 'null');
+    } catch (error) {
+      console.warn('[Frametica] Could not read stored settings', error);
+    }
+    return startPlatform({
+      site: preset.id,
+      version,
+      stored,
+      services: [hostPlugin({ site: preset.id, name: preset.name, version }), downloadPlugin(), ...preset.services],
+      features: preset.features,
+      async write(value) {
+        if (typeof GM_setValue === 'function') GM_setValue(key, value);
+        else localStorage.setItem(key, JSON.stringify(value));
       },
-      preset.features,
-      preset.speedStep,
-      (flags) => runtime?.setEnabled(flags),
-      preset.showSpeedPanelSetting,
-    );
-    runtime = startRuntime(
-      [hostPlugin({ name: preset.name, version }), downloadPlugin(), settings.plugin, ...preset.plugins],
-      settings.initiallyDisabled,
-    );
+    });
   } catch (error) {
     document.documentElement.removeAttribute(owner);
     delete document.documentElement.dataset.frameticaVersion;

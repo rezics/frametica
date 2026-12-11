@@ -10,7 +10,14 @@ export type SettingField = { readonly label: string; readonly zh?: string } & (
   | { type: 'select'; default: string; options: readonly { value: string; label: string; zh?: string }[] }
 );
 
+export interface Theme {
+  readonly style: 'youtube' | 'bilibili' | 'neutral';
+  readonly accent: string;
+  readonly darkAccent: string;
+}
+
 export interface Appearance {
+  readonly skin: string;
   readonly theme: 'system' | 'light' | 'dark';
   readonly language: 'en' | 'zh';
   readonly density: 'comfortable' | 'compact';
@@ -21,8 +28,10 @@ export interface Appearance {
 
 export interface FeatureOption {
   readonly id: string;
+  readonly icon?: 'gauge' | 'camera' | 'image' | 'captions' | 'share' | 'maximize';
   readonly label: string;
-  readonly group: 'playback' | 'display' | 'tools' | 'danmaku' | 'feeds' | 'comments' | 'live';
+  readonly group: 'playback' | 'display' | 'tools' | 'danmaku' | 'feeds' | 'comments' | 'live' | 'themes';
+  readonly theme?: Theme;
   readonly description: string;
   readonly zh?: { label: string; description: string };
   readonly defaultEnabled: boolean;
@@ -66,6 +75,8 @@ export interface PluginSource {
 }
 
 export interface ManagerSnapshot {
+  readonly activeTheme: string;
+  readonly defaultTheme: string;
   readonly site: Site;
   readonly plugins: readonly PluginListing[];
   readonly sources: readonly PluginSource[];

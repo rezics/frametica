@@ -1,6 +1,6 @@
 import { capability } from '@frametica/core';
 import type { Dispose } from '@frametica/core';
-import type { Appearance, OptionValues } from './manager';
+import type { Appearance, OptionValues, Site } from './manager';
 export * from './manager';
 
 export interface Player {
@@ -72,6 +72,7 @@ export interface ToolbarSurface {
 export interface ToolbarAction {
   readonly id: string;
   readonly label: string;
+  readonly zh?: string;
   readonly text?: string;
   icon?(): SVGSVGElement;
   enabled?(player: Player): boolean;
@@ -81,6 +82,7 @@ export interface ToolbarAction {
 export interface ToolbarIndicator {
   readonly id: string;
   readonly label: string;
+  readonly zh?: string;
   value(player: Player): string;
 }
 
@@ -205,6 +207,7 @@ export interface UserMenu {
 export const userMenu = capability<UserMenu>('user-menu');
 
 export interface ScriptInfo {
+  readonly site: Site;
   readonly name: string;
   readonly version: string;
 }

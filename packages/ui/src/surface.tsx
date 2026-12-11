@@ -7,23 +7,59 @@ import { SurfaceTooltips } from './shadcn/tooltip';
 interface SurfaceAppearance {
   readonly theme: 'system' | 'dark' | 'light';
   readonly density: 'compact' | 'comfortable';
+  readonly skin: string;
+}
+
+interface Skin {
+  readonly style: 'youtube' | 'bilibili' | 'neutral';
+  readonly accent: string;
+  readonly darkAccent: string;
 }
 
 const appearanceChanged = notifications();
-let appearance: SurfaceAppearance = { theme: 'system', density: 'comfortable' };
+const skins = new Map<string, Skin>();
+let appearance: SurfaceAppearance = { theme: 'system', density: 'comfortable', skin: 'auto' };
+let platform = 'theme.neutral';
+let preview: { skin?: Skin; appearance: SurfaceAppearance } | undefined;
 
-export function setAppearance({ theme, density }: SurfaceAppearance) {
-  if (appearance.theme === theme && appearance.density === density) return;
-  appearance = { theme, density };
+export function registerSkin(id: string, skin: Skin) {
+  if (skins.has(id)) throw new Error('Duplicate theme ' + id);
+  skins.set(id, skin);
   appearanceChanged.emit();
+  return () => {
+    skins.delete(id);
+    appearanceChanged.emit();
+  };
+}
+
+export function setAppearance(next: SurfaceAppearance, defaultTheme: string) {
+  platform = defaultTheme;
+  appearance = next;
+  appearanceChanged.emit();
+}
+
+export function previewAppearance(skin: Skin | undefined, next: SurfaceAppearance) {
+  const session = { skin, appearance: next };
+  preview = session;
+  appearanceChanged.emit();
+  return () => {
+    if (preview !== session) return;
+    preview = undefined;
+    appearanceChanged.emit();
+  };
 }
 
 function themeForPage(systemDark: boolean) {
   const page = document.documentElement;
   const explicit = page.dataset.theme;
   if (explicit === 'dark' || explicit === 'light') return explicit;
-  if (page.hasAttribute('dark') || page.classList.contains('dark')) return 'dark';
+  if (page.hasAttribute('dark') || page.classList.contains('dark') || page.classList.contains('bili-dark'))
+    return 'dark';
   if (page.classList.contains('light') || location.hostname === 'www.youtube.com') return 'light';
+  if (location.hostname.endsWith('.bilibili.com')) {
+    const bg = getComputedStyle(page).getPropertyValue('--bg1').trim();
+    return /^#[0-6][0-9a-f]{5}$/i.test(bg) ? 'dark' : 'light';
+  }
   return systemDark ? 'dark' : 'light';
 }
 
@@ -34,13 +70,23 @@ export function installUiTheme(shadow: ShadowRoot) {
   style.textContent = css;
   shadow.prepend(style);
   const update = () => {
-    const theme = appearance.theme === 'system' ? themeForPage(preferred.matches) : appearance.theme;
+    const active = preview?.appearance ?? appearance;
+    const skin = (preview ? preview.skin : skins.get(active.skin)) ?? skins.get(platform);
+    const theme = active.theme === 'system' ? themeForPage(preferred.matches) : active.theme;
     if (host.dataset.theme !== theme) host.dataset.theme = theme;
-    if (host.dataset.density !== appearance.density) host.dataset.density = appearance.density;
+    if (host.dataset.density !== active.density) host.dataset.density = active.density;
+    if (host.dataset.skin !== skin?.style) host.dataset.skin = skin?.style ?? 'neutral';
+    const native = skin === skins.get(platform) && active.theme === 'system';
+    if (host.hasAttribute('data-native-palette') !== native) host.toggleAttribute('data-native-palette', native);
+    const accent = theme === 'dark' ? skin?.darkAccent : skin?.accent;
+    if (accent && host.style.getPropertyValue('--fm-brand') !== accent) host.style.setProperty('--fm-brand', accent);
   };
   const unwatch = appearanceChanged.watch(update);
   const observer = new MutationObserver(update);
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['dark', 'class', 'data-theme'] });
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['dark', 'class', 'data-theme', 'style'],
+  });
   preferred.addEventListener('change', update);
   update();
   return () => {

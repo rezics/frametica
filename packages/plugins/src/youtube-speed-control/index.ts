@@ -60,7 +60,9 @@ export const youtubeSpeedControl = definePlugin({
     footer.className = 'frametica-speed-switch';
     const more = speedModeButton('Advanced Mode', 'forward');
     footer.append(more);
-    let mode: 'native' | 'advanced' = settings.get().speedPanel;
+    const defaultPanel = (): 'native' | 'advanced' =>
+      settings.options('playback-speed').speedPanel === 'advanced' ? 'advanced' : 'native';
+    let mode = defaultPanel();
     let active:
       | { native: HTMLElement; shell: HTMLElement; popup: HTMLElement; width: number; height: number }
       | undefined;
@@ -144,7 +146,7 @@ export const youtubeSpeedControl = definePlugin({
         restore();
         return;
       }
-      const defaultMode = settings.get().speedPanel;
+      const defaultMode = defaultPanel();
       if (native !== active?.native || footer.parentElement !== shell || list.panel.parentElement !== shell) {
         restore();
         active = {

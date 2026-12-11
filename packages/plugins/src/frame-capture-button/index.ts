@@ -16,6 +16,7 @@ export const frameCaptureButton = definePlugin({
           {
             id: 'frame',
             label: 'Capture video frame',
+            zh: '视频截图',
             icon: () => icon('camera', 16),
             enabled: (player) => player.canCapture,
             async run(player) {

@@ -1,4 +1,4 @@
-import { players, toolbar } from '@frametica/contracts';
+import { players, preferences, toolbar } from '@frametica/contracts';
 import type { Player, PlayerService, ToolbarContribution } from '@frametica/contracts';
 import { definePlugin } from '@frametica/core';
 import { installUiTheme } from '@frametica/ui/surface';
@@ -28,7 +28,7 @@ const styles = `
   .status:empty { clip-path: inset(50%); padding: 0; }
 `;
 
-function createMount(placement: Placement, service: PlayerService) {
+function createMount(placement: Placement, service: PlayerService, language: 'en' | 'zh') {
   const host = element('span');
   host.dataset.frameticaToolbar = placement.surface.kind;
   host.dataset.frameticaSlot = placement.slot.id;
@@ -43,7 +43,7 @@ function createMount(placement: Placement, service: PlayerService) {
   const status = element('span');
   status.className = 'status';
   status.setAttribute('role', 'status');
-  status.setAttribute('aria-label', 'Frametica feedback');
+  status.setAttribute('aria-label', language === 'zh' ? 'Frametica 操作反馈' : 'Frametica feedback');
   bar.append(status);
   root.append(element('style', styles), bar);
   let clearStatus = 0;
@@ -72,20 +72,21 @@ function createMount(placement: Placement, service: PlayerService) {
     const group = element('span');
     group.className = 'group';
     const updates = contribution.controls.map((control) => {
+      const label = language === 'zh' && control.zh ? control.zh : control.label;
       if ('value' in control) {
         const output = element('output');
-        output.setAttribute('aria-label', control.label);
+        output.setAttribute('aria-label', label);
         group.append(output);
         return (player: Player) => {
           const value = control.value(player);
           if (output.textContent !== value) output.textContent = value;
         };
       }
-      const button = element('button', control.text ?? (control.icon ? '' : control.label));
+      const button = element('button', control.text ?? (control.icon ? '' : label));
       if (control.icon) button.prepend(control.icon());
       button.type = 'button';
-      button.title = control.label;
-      button.setAttribute('aria-label', control.label);
+      button.title = label;
+      button.setAttribute('aria-label', label);
       group.append(button);
       let pending = false;
       const refresh = (player: Player) => {
@@ -120,6 +121,7 @@ function createMount(placement: Placement, service: PlayerService) {
 
   return {
     host,
+    language,
     placement,
     update(player: Player, contributions: readonly ToolbarContribution[]) {
       const key = JSON.stringify([player.id, player.mediaId]);
@@ -156,14 +158,16 @@ function createMount(placement: Placement, service: PlayerService) {
 
 export const toolbarRenderer = definePlugin({
   id: 'toolbar-renderer',
-  requires: [players, toolbar],
+  requires: [players, toolbar, preferences],
   activate(ctx) {
     const service = ctx.get(players);
     const registry = ctx.get(toolbar);
+    const settings = ctx.get(preferences);
     const mounts = new Map<string, ReturnType<typeof createMount>>();
 
     function render() {
       const player = service.current();
+      const language = settings.get().appearance.language;
       const placements = new Map<string, { placement: Placement; contributions: ToolbarContribution[] }>();
       if (player) {
         const surfaces = registry.surfaces(player);
@@ -181,6 +185,7 @@ export const toolbarRenderer = definePlugin({
         const next = placements.get(key)?.placement;
         if (
           !next ||
+          language !== mount.language ||
           next.slot.container !== mount.placement.slot.container ||
           next.slot.before !== mount.placement.slot.before ||
           next.slot.layout.orientation !== mount.placement.slot.layout.orientation
@@ -193,7 +198,7 @@ export const toolbarRenderer = definePlugin({
       for (const [key, { placement, contributions }] of placements) {
         let mount = mounts.get(key);
         if (!mount) {
-          mount = createMount(placement, service);
+          mount = createMount(placement, service, language);
           mounts.set(key, mount);
         }
         if (mount.host.parentElement !== placement.slot.container) {
@@ -206,6 +211,7 @@ export const toolbarRenderer = definePlugin({
     const schedule = onNextFrame(render, ctx.signal);
     ctx.onDispose(service.watch(schedule));
     ctx.onDispose(registry.watch(schedule));
+    ctx.onDispose(settings.watch(schedule));
     ctx.onDispose(() => {
       for (const mount of mounts.values()) mount.dispose();
     });

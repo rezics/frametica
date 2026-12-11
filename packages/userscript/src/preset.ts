@@ -1,21 +1,18 @@
-import type { FeatureOption } from '@frametica/contracts';
+import type { Feature, Site } from '@frametica/contracts';
 import type { Plugin } from '@frametica/core';
 
 export interface Preset {
-  readonly id: string;
+  readonly id: Site;
   readonly name: string;
-  readonly match: readonly string[];
-  readonly exclude?: readonly string[];
-  readonly plugins: readonly Plugin[];
-  readonly features: readonly FeatureOption[];
-  readonly speedStep: number;
-  readonly showSpeedPanelSetting?: boolean;
+  readonly services: readonly Plugin[];
+  readonly features: readonly Feature[];
 }
 
 export function definePreset(preset: Preset): Preset {
-  const pluginIds = new Set(preset.plugins.map(({ id }) => id));
-  for (const feature of preset.features) {
-    if (!pluginIds.has(feature.id)) throw new Error(`${preset.id} configures an absent plugin: ${feature.id}`);
+  for (const { id, plugins, dependencies } of preset.features) {
+    if (!plugins.length || dependencies?.some((dep) => !preset.features.some((feature) => feature.id === dep))) {
+      throw new Error('Invalid feature definition: ' + id);
+    }
   }
   return preset;
 }

@@ -12,7 +12,13 @@ export const settingsButton = definePlugin({
         roles: ['utility'],
         layout: { edge: 'bottom', align: 'end' },
         controls: [
-          { id: 'open', icon: () => icon('settings', 16), label: 'Frametica settings', run: ctx.get(openSettings) },
+          {
+            id: 'open',
+            icon: () => icon('settings', 16),
+            label: 'Frametica settings',
+            zh: 'Frametica 设置',
+            run: ctx.get(openSettings),
+          },
         ],
       }),
     );

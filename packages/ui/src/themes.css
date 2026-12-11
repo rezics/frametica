@@ -1,0 +1,173 @@
+/* Skin plugins supply brand tokens. Layout, semantics and contrast stay under host control. */
+:host([data-skin][data-theme]) {
+  --fm-highlight: var(--fm-brand);
+  --fm-pane: color-mix(in srgb, var(--fm-background), var(--fm-muted) 58%);
+  --fm-accent: color-mix(in srgb, var(--fm-highlight) 11%, var(--fm-background));
+  --fm-primary: color-mix(in srgb, var(--fm-highlight) 62%, #000);
+  --fm-accent-foreground: var(--fm-primary);
+  --fm-focus: var(--fm-primary);
+  --fm-primary-foreground: #fff;
+}
+
+:host([data-skin][data-theme='dark']) {
+  --fm-primary: color-mix(in srgb, var(--fm-highlight) 52%, #fff);
+  --fm-primary-foreground: #101116;
+  --fm-accent: color-mix(in srgb, var(--fm-highlight) 19%, var(--fm-background));
+}
+
+:host([data-skin='neutral'][data-theme='light']) {
+  --fm-foreground: #1a232b;
+  --fm-muted-foreground: #5d6873;
+  --fm-muted: #eef1f4;
+  --fm-border: #e4e8ec;
+  --fm-input: #cbd3da;
+  --fm-pane: #f6f8f9;
+}
+
+:host([data-skin='neutral'][data-theme='dark']) {
+  --fm-foreground: #eff2f5;
+  --fm-muted-foreground: #abb4bb;
+  --fm-muted: #23272a;
+  --fm-border: #2a2e30;
+  --fm-input: #50595f;
+  --fm-pane: #181a1c;
+}
+
+/* YouTube uses monochrome surfaces, pill controls and a small play-red accent. */
+:host([data-skin='youtube'][data-theme]) {
+  --fm-primary: var(--fm-foreground);
+  --fm-primary-foreground: var(--fm-background);
+  --fm-accent: var(--fm-muted);
+  --fm-accent-foreground: var(--fm-foreground);
+  --fm-focus: #065fd4;
+  --fm-pane: var(--fm-background);
+  font-family: Roboto, Arial, sans-serif;
+}
+
+:host([data-skin='youtube'][data-theme='dark']) {
+  --fm-focus: #3ea6ff;
+}
+
+:host([data-skin='youtube'][data-native-palette][data-theme]) {
+  --fm-background: var(--yt-spec-base-background, #fff);
+  --fm-foreground: var(--yt-spec-text-primary, #0f0f0f);
+  --fm-muted-foreground: var(--yt-spec-text-secondary, #606060);
+  --fm-muted: var(--yt-spec-badge-chip-background, #f2f2f2);
+  --fm-border: var(--yt-spec-10-percent-layer, #e5e5e5);
+  --fm-focus: var(--yt-spec-call-to-action, #065fd4);
+}
+
+:host([data-skin='youtube'][data-native-palette][data-theme='dark']) {
+  --fm-background: var(--yt-spec-base-background, #0f0f0f);
+  --fm-foreground: var(--yt-spec-text-primary, #f1f1f1);
+  --fm-muted-foreground: var(--yt-spec-text-secondary, #aaa);
+  --fm-muted: var(--yt-spec-badge-chip-background, #272727);
+  --fm-border: var(--yt-spec-10-percent-layer, #303030);
+  --fm-focus: var(--yt-spec-call-to-action, #3ea6ff);
+}
+
+:host([data-skin='youtube']) :is(.fm-mark, .fm-count) {
+  background: var(--fm-highlight);
+  color: #fff;
+  border-radius: 9px;
+}
+
+:host([data-skin='youtube']) .fm-nav-item[aria-current] {
+  font-weight: 600;
+}
+:host([data-skin='youtube']) .fm-nav-item[aria-current] > svg {
+  color: var(--fm-highlight);
+}
+:host([data-skin='youtube']) :is(.fm-nav-item, .fm-result, #fm-tool-panel) {
+  border-radius: 12px;
+}
+:host([data-skin='youtube']) :is([data-slot='button']:not(.fm-tools-trigger, .fm-tool-action), .fm-search) {
+  border-radius: 999px;
+}
+:host([data-skin='youtube']) .fm-status[data-state='active'] {
+  color: var(--fm-muted-foreground);
+}
+:host([data-skin='youtube']) .fm-result {
+  font-size: 14px;
+}
+:host([data-skin='youtube']) .fm-tool-action {
+  border-radius: 4px;
+  font-weight: 400;
+}
+
+/* Bilibili uses compact rectangular controls, cyan actions and pink identity marks. */
+:host([data-skin='bilibili'][data-theme]) {
+  --fm-background: #fff;
+  --fm-foreground: #18191c;
+  --fm-muted-foreground: #61666d;
+  --fm-muted: #f1f2f3;
+  --fm-border: #e3e5e7;
+  --fm-pane: #f6f7f8;
+  --fm-pink: #ff6699;
+  --fm-input: #c9ccd0;
+  --fm-focus: var(--fm-highlight);
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', sans-serif;
+}
+
+:host([data-skin='bilibili'][data-theme='dark']) {
+  --fm-background: #17181c;
+  --fm-foreground: #e3e5e7;
+  --fm-muted-foreground: #aeb4bd;
+  --fm-muted: #282b30;
+  --fm-border: #35383e;
+  --fm-pane: #202226;
+  --fm-pink: #ff91b5;
+  --fm-input: #51555b;
+}
+
+:host([data-skin='bilibili'][data-native-palette][data-theme]) {
+  --fm-background: var(--bg1, #fff);
+  --fm-pane: var(--bg2, #f6f7f8);
+  --fm-foreground: var(--text1, #18191c);
+  --fm-muted-foreground: var(--text2, #61666d);
+  --fm-border: var(--line_regular, #e3e5e7);
+  --fm-highlight: var(--brand_blue, var(--fm-brand));
+  --fm-pink: var(--brand_pink, #ff6699);
+}
+
+:host([data-skin='bilibili'][data-native-palette][data-theme='dark']) {
+  --fm-background: var(--bg1, #17181c);
+  --fm-pane: var(--bg2, #202226);
+  --fm-foreground: var(--text1, #e3e5e7);
+  --fm-muted-foreground: var(--text2, #aeb4bd);
+  --fm-border: var(--line_regular, #35383e);
+}
+:host([data-skin='bilibili'])
+  :is(.fm-nav-item, .fm-result, .fm-input, .fm-search, [data-slot='button']:not(.fm-tools-trigger, .rounded-full)) {
+  border-radius: 6px;
+}
+:host([data-skin='bilibili']) :is(.fm-nav-item, .fm-result) {
+  font-size: 14px;
+}
+:host([data-skin='bilibili']) :is([data-manager], #fm-tool-panel) {
+  border-radius: 10px;
+}
+:host([data-skin='bilibili']) .fm-mark {
+  background: var(--fm-pink);
+  color: white;
+  border-radius: 7px;
+}
+:host([data-skin='bilibili']) .fm-nav-item[aria-current] > svg,
+:host([data-skin='bilibili']) .fm-result[aria-pressed='true'] > svg,
+:host([data-skin='bilibili']) .fm-tool-action > svg:first-child,
+:host([data-skin='bilibili']) .fm-status[data-state='active']::before,
+:host([data-skin='bilibili']) .fm-tools-trigger {
+  color: var(--fm-highlight);
+}
+:host([data-skin='bilibili']) [data-slot='switch'][data-checked] {
+  background: var(--fm-highlight);
+  border-color: var(--fm-highlight);
+}
+:host([data-skin='bilibili']) [data-slot='switch'][data-checked] [data-slot='switch-thumb'] {
+  background: #fff;
+}
+:host([data-skin='bilibili']) .fm-brand {
+  letter-spacing: -0.2px;
+}

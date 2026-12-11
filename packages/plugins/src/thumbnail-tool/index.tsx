@@ -196,6 +196,7 @@ export const thumbnailTool = definePlugin({
       ctx.get(toolsPanel).add({
         id: 'thumbnail',
         label: 'View cover',
+        zh: '查看封面',
         icon: <Image size={17} aria-hidden="true" />,
         open() {
           activeMedia = service.current()?.mediaId;

@@ -18,15 +18,17 @@ export const playbackSpeedControls = definePlugin({
             id: 'down',
             icon: () => icon('minus', 16),
             label: 'Decrease speed',
+            zh: '降低倍速',
             run: (player) => {
               changeSpeed(player.id, 'down');
             },
           },
-          { id: 'rate', label: 'Playback speed', value: (player) => `${format.format(player.rate)}×` },
+          { id: 'rate', label: 'Playback speed', zh: '播放速度', value: (player) => `${format.format(player.rate)}×` },
           {
             id: 'up',
             icon: () => icon('plus', 16),
             label: 'Increase speed',
+            zh: '提高倍速',
             run: (player) => {
               changeSpeed(player.id, 'up');
             },
@@ -35,6 +37,7 @@ export const playbackSpeedControls = definePlugin({
             id: 'reset',
             icon: () => icon('rotate-ccw', 16),
             label: 'Reset speed',
+            zh: '重置倍速',
             run: (player) => {
               changeSpeed(player.id, 'reset');
             },

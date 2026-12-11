@@ -1,15 +1,17 @@
-import { preferences } from '@frametica/contracts';
-import type { FeatureOption, Preferences, ShortcutBinding, ShortcutPreferences } from '@frametica/contracts';
-import { definePlugin, notifications } from '@frametica/core';
+import type {
+  Appearance,
+  FeatureOption,
+  OptionValue,
+  Preferences,
+  SettingField,
+  ShortcutBinding,
+  ShortcutPreferences,
+  Site,
+} from '@frametica/contracts';
 
 const initialSpeeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
 
-export interface PreferencesStorage {
-  read(): Promise<unknown>;
-  write(preferences: Preferences): Promise<void>;
-}
-
-function record(value: unknown): Record<string, unknown> {
+export function record(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
 }
 
@@ -39,77 +41,72 @@ function normalizeShortcuts(value: unknown): ShortcutPreferences {
   );
 }
 
-export async function createPreferences(
-  storage: PreferencesStorage,
-  features: readonly FeatureOption[],
-  defaultStep: number,
-  apply: (enabled: Preferences['enabled']) => void,
-  showSpeedPanelSetting = false,
-) {
-  function normalize(value: unknown): Preferences {
-    const { enabled, speedStep, speedPanel, speedPresets, shortcuts } = record(value);
-    const flags = record(enabled);
-    const saved = Array.isArray(speedPresets)
-      ? speedPresets.filter((item): item is number => typeof item === 'number' && Number.isFinite(item) && item > 0)
-      : initialSpeeds;
-    return Object.freeze({
-      speedStep:
-        typeof speedStep === 'number' && Number.isFinite(speedStep) && speedStep >= 0.05 && speedStep <= 1
-          ? Math.round(speedStep * 100) / 100
-          : defaultStep,
-      speedPanel: speedPanel === 'advanced' ? 'advanced' : 'native',
-      speedPresets: Object.freeze([...new Set(saved)].sort((first, second) => first - second)),
-      shortcuts: normalizeShortcuts(shortcuts),
-      enabled: Object.freeze(
-        Object.fromEntries(
-          features.map(({ id, defaultEnabled }) => [id, typeof flags[id] === 'boolean' ? flags[id] : defaultEnabled]),
-        ),
-      ),
-    });
-  }
-  let stored: unknown;
-  try {
-    stored = await storage.read();
-  } catch (error) {
-    console.warn('[Frametica] Could not read stored settings', error);
-  }
-  let current = normalize(stored);
-  let pending = Promise.resolve();
-  const changed = notifications();
+function toolIds(value: unknown): readonly string[] {
+  return Object.freeze(
+    Array.isArray(value)
+      ? [...new Set(value.filter((id): id is string => typeof id === 'string' && id.length < 160))]
+      : [],
+  );
+}
 
-  return {
-    initiallyDisabled: Object.entries(current.enabled)
-      .filter(([, enabled]) => !enabled)
-      .map(([id]) => id),
-    plugin: definePlugin({
-      id: 'preferences',
-      provides: [preferences],
-      activate(ctx) {
-        ctx.provide(preferences, {
-          features,
-          showSpeedPanelSetting,
-          get: () => current,
-          watch: changed.watch,
-          update(value) {
-            const update = pending.then(async () => {
-              if (ctx.signal.aborted) throw new Error('Settings are no longer active.');
-              const previous = current;
-              const next = normalize({ ...current, ...(typeof value === 'function' ? value(current) : value) });
-              apply(next.enabled);
-              try {
-                await storage.write(next);
-              } catch {
-                if (!ctx.signal.aborted) apply(previous.enabled);
-                throw new Error('Could not save settings.');
-              }
-              current = next;
-              changed.emit();
-            });
-            pending = update.catch(() => {});
-            return update;
-          },
-        });
-      },
-    }),
-  };
+function normalizeAppearance(value: unknown, site: Site, installed: readonly FeatureOption[]): Appearance {
+  const { skin, theme, language, density, dockSide, toolOrder, hiddenTools } = record(value);
+  return Object.freeze({
+    skin: typeof skin === 'string' && installed.some((item) => item.theme && item.id === skin) ? skin : 'auto',
+    theme: theme === 'light' || theme === 'dark' ? theme : 'system',
+    language: language === 'zh' || language === 'en' ? language : site === 'bilibili' ? 'zh' : 'en',
+    density: density === 'compact' ? 'compact' : 'comfortable',
+    dockSide: dockSide === 'left' || dockSide === 'hidden' ? dockSide : 'right',
+    toolOrder: toolIds(toolOrder),
+    hiddenTools: toolIds(hiddenTools),
+  });
+}
+
+function normalizeField(field: SettingField, value: unknown): OptionValue {
+  switch (field.type) {
+    case 'number':
+      if (typeof value === 'number' && Number.isFinite(value) && field.min <= value && value <= field.max) return value;
+      break;
+    case 'text':
+      if (typeof value === 'string') return value.slice(0, 16384);
+      break;
+    case 'boolean':
+      if (typeof value === 'boolean') return value;
+      break;
+    case 'select':
+      if (typeof value === 'string' && field.options.some((item) => item.value === value)) return value;
+  }
+  return field.default;
+}
+
+export function normalizePreferences(value: unknown, site: Site, installed: readonly FeatureOption[]): Preferences {
+  const input = record(value);
+  const options = record(input.options);
+  const flags = record(input.enabled);
+  const speeds = Array.isArray(input.speedPresets)
+    ? input.speedPresets.filter((item): item is number => typeof item === 'number' && Number.isFinite(item) && item > 0)
+    : initialSpeeds;
+  return Object.freeze({
+    appearance: normalizeAppearance(input.appearance, site, installed),
+    speedPresets: Object.freeze([...new Set(speeds)].sort((a, b) => a - b)),
+    shortcuts: normalizeShortcuts(input.shortcuts),
+    enabled: Object.freeze(
+      Object.fromEntries(
+        installed.map(({ id, defaultEnabled, theme }) => [
+          id,
+          theme ? true : typeof flags[id] === 'boolean' ? flags[id] : defaultEnabled,
+        ]),
+      ),
+    ),
+    options: Object.freeze(
+      Object.fromEntries(
+        installed.map(({ id, settings }) => {
+          // Up through 0.3 the speed values lived at the root of the settings object.
+          const saved = record(options[id] ?? (id === 'playback-speed' ? input : undefined));
+          const fields = Object.entries(settings ?? {}).map(([key, field]) => [key, normalizeField(field, saved[key])]);
+          return [id, Object.freeze(Object.fromEntries(fields))];
+        }),
+      ),
+    ),
+  });
 }

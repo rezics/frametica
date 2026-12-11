@@ -904,7 +904,7 @@ test('settings and the box launcher share a theme, and Escape restores the setti
   const dialog = page.getByRole('dialog', { name: 'Frametica settings' });
   await expect(dialog).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(dock).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  await expect(dialog.getByRole('button', { name: 'Playback', exact: true })).toBeFocused();
+  await expect(dialog.getByRole('button', { name: 'Installed', exact: true })).toBeFocused();
   await dialog.getByRole('button', { name: 'Display', exact: true }).click();
   await expect(dialog.getByRole('switch', { name: 'Web fullscreen' })).toBeVisible();
   await page.evaluate(() => document.documentElement.setAttribute('dark', ''));

@@ -1,0 +1,184 @@
+import { expect, test } from '@playwright/test';
+import { build } from 'esbuild';
+import { fileURLToPath } from 'node:url';
+import { parseSource, newer } from '../packages/plugins/src/registry/source.ts';
+
+const presetRoot = fileURLToPath(new URL('../packages/userscript/src/', import.meta.url));
+const sourceUrl = 'https://registry.frametica.test/themes.json';
+const host = 'https://frametica.test/';
+const key = 'frametica:default:settings:v1';
+const pkg = {
+  id: 'cobalt',
+  label: 'Cobalt',
+  version: '1.0.0',
+  description: 'A portable color theme',
+  author: 'Example',
+  sites: ['default', 'bilibili', 'youtube'],
+  theme: { style: 'neutral', accent: '#4356ff', darkAccent: '#9ca3ff' },
+};
+function catalog(plugin = pkg) {
+  return { id: 'lab', name: 'Theme laboratory', schemaVersion: 1, plugins: [plugin] };
+}
+
+test('registry boundaries reject unusable manifests, code, CSS payloads and duplicate identifiers', () => {
+  const parse = (value) => parseSource(JSON.stringify(value));
+  expect(parse(catalog()).plugins[0].theme).toEqual(pkg.theme);
+  for (const invalid of [
+    { ...catalog(), schemaVersion: 2 },
+    { ...catalog(), plugins: [pkg, pkg] },
+    { ...catalog(), id: 'official' },
+    { ...catalog(), id: '../official' },
+    catalog({ ...pkg, version: '1.0.a' }),
+    catalog({ ...pkg, theme: { ...pkg.theme, accent: 'url(https://example.org)' } }),
+    catalog({ ...pkg, theme: undefined, entry: 'alert(1)' }),
+    catalog({ ...pkg, commands: [{ id: 'run', action: 'mute', label: 'Click' }] }),
+    catalog({ ...pkg, theme: undefined, commands: [{ id: 'run', action: 'script', label: 'Code' }] }),
+    catalog({ ...pkg, theme: undefined, commands: [{ id: 'run', action: 'rate', value: 900, label: 'Invalid' }] }),
+  ])
+    expect(() => parse(invalid)).toThrow();
+  expect(newer('1.10.0', '1.9.9')).toBe(true);
+  expect(newer('1.10.0', '2.0.0')).toBe(false);
+});
+
+let bundle;
+test.beforeAll(async () => {
+  // Keep privileged handles inside this fixture. Production userscripts never expose them on window.
+  const result = await build({
+    stdin: {
+      resolveDir: presetRoot,
+      contents: `
+      import preset from './presets/default';
+      import { runUserscript } from './host';
+      const failing={id:'broken',label:'Broken',description:'fixture',group:'tools',defaultEnabled:true,
+        plugins:[{id:'broken',activate(){throw new Error('fixture failure')}}]};
+      window.ready=runUserscript({...preset,features:[...preset.features,failing]},'1.0.0').then(api=>{window.api=api});
+    `,
+    },
+    bundle: true,
+    format: 'iife',
+    loader: { '.css': 'text' },
+    write: false,
+    define: { 'process.env.NODE_ENV': '"production"' },
+  });
+  bundle = result.outputFiles[0].text;
+});
+
+async function prepare(page, initial) {
+  await page.route(host, (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<body><video width="320" height="180"></video></body>' }),
+  );
+  await page.goto(host);
+  if (initial)
+    await page.evaluate(([id, settings]) => localStorage.setItem(id, JSON.stringify(settings)), [key, initial]);
+  await inject(page);
+}
+async function inject(page) {
+  await page.addScriptTag({ content: bundle });
+  await page.evaluate(() => window.ready);
+}
+const item = (page, id) => page.evaluate((key) => window.api.manager.get().plugins.find((p) => p.id === key), id);
+
+test('a bad native module and damaged source do not prevent settings migration, install or disposal', async ({
+  page,
+}) => {
+  await prepare(page, {
+    speedStep: 0.4,
+    speedPresets: [1.3, 1.6],
+    enabled: { 'frame-capture': false },
+    library: { sources: [null], installations: [{}] },
+  });
+  expect((await item(page, 'broken')).status).toBe('failed');
+  expect((await item(page, 'playback-speed')).status).toBe('active');
+  expect((await item(page, 'frame-capture')).status).toBe('disabled');
+  expect(await page.evaluate(() => window.api.prefs.options('playback-speed'))).toEqual({ speedStep: 0.4 });
+  await expect(page.getByRole('button', { name: 'Frametica settings' })).toBeVisible();
+  await page.evaluate(async () => {
+    const { prefs, manager } = window.api;
+    await Promise.all([manager.install('theme.iris'), prefs.setOptions('playback-speed', { speedStep: 0.5 })]);
+    await prefs.update((current) => ({ appearance: { ...current.appearance, skin: 'theme.iris' } }));
+  });
+  await page.reload();
+  await inject(page);
+  const restored = await page.evaluate(() => window.api.prefs.get());
+  expect(restored.options['playback-speed'].speedStep).toBe(0.5);
+  expect(restored.speedPresets).toEqual([1.3, 1.6]);
+  expect(restored.appearance.skin).toBe('theme.iris');
+  await page.evaluate(() => window.api.dispose());
+  await expect(page.locator('[data-frametica-toolbar]')).toHaveCount(0);
+});
+
+test('an offline theme keeps its installed palette across refresh failures, upgrades, rollback and source removal', async ({
+  page,
+}) => {
+  let index = catalog();
+  let requests = 0;
+  await page.route(sourceUrl, (route) => {
+    requests++;
+    return route.fulfill({ json: index, headers: { 'access-control-allow-origin': '*' } });
+  });
+  await prepare(page);
+  const bar = page.locator('[data-frametica-toolbar]');
+  await expect(bar).toBeVisible();
+  await page.evaluate(async (url) => {
+    const { manager, prefs } = window.api;
+    await manager.addSource(url);
+    await manager.install('lab/cobalt');
+    await prefs.update((settings) => ({ appearance: { ...settings.appearance, skin: 'lab/cobalt' } }));
+  }, sourceUrl);
+  await expect(bar).toHaveCSS('--fm-brand', '#4356ff');
+  index = { ...index, id: 'replacement' };
+  await expect(page.evaluate(() => window.api.manager.refreshSource('lab'))).rejects.toThrow('Source ID changed');
+  await expect(bar).toHaveCSS('--fm-brand', '#4356ff');
+  index = catalog({ ...pkg, version: '1.1.0', theme: { ...pkg.theme, accent: '#008579' } });
+  await page.evaluate(() => window.api.manager.refreshSource('lab'));
+  expect((await item(page, 'lab/cobalt')).updateVersion).toBe('1.1.0');
+  await expect(bar).toHaveCSS('--fm-brand', '#4356ff');
+  await page.evaluate(() => window.api.manager.update('lab/cobalt'));
+  await expect(bar).toHaveCSS('--fm-brand', '#008579');
+  await page.reload();
+  await inject(page);
+  await expect(bar).toHaveCSS('--fm-brand', '#008579');
+  expect(requests).toBe(3);
+  await page.evaluate(() => window.api.manager.rollback('lab/cobalt'));
+  await expect(bar).toHaveCSS('--fm-brand', '#4356ff');
+  await page.evaluate(() => window.api.manager.removeSource('lab'));
+  await expect(page.evaluate((json) => window.api.manager.addSource(json), JSON.stringify(catalog()))).rejects.toThrow(
+    'belongs to an installed plugin',
+  );
+  await expect(bar).toHaveCSS('--fm-brand', '#4356ff');
+  await page.evaluate(() => window.api.manager.uninstall('lab/cobalt'));
+  expect(await page.evaluate(() => window.api.prefs.get().appearance.skin)).toBe('auto');
+  await expect(bar).toHaveCSS('--fm-brand', '#10a68c');
+});
+
+test('dependency toggles suspend and restore portable commands, never reinstalling from an old settings file', async ({
+  page,
+}) => {
+  await prepare(page);
+  const manifest = catalog({
+    ...pkg,
+    id: 'study',
+    theme: undefined,
+    commands: [{ id: 'rate', action: 'rate', label: 'Study speed', value: 1.5 }],
+  });
+  const dock = page.locator('[data-frametica-tools]');
+  const backup = await page.evaluate(async (json) => {
+    const { manager } = window.api;
+    await manager.addSource(json);
+    await manager.install('lab/study');
+    return manager.exportSettings();
+  }, JSON.stringify(manifest));
+  await expect(dock).toHaveCount(1);
+  await page.evaluate(() => window.api.prefs.update({ enabled: { 'playback-speed': false } }));
+  await expect(dock).toHaveCount(0);
+  expect((await item(page, 'lab/study')).status).toBe('blocked');
+  await page.evaluate(() => window.api.prefs.update({ enabled: { 'playback-speed': true } }));
+  await expect(dock).toHaveCount(1);
+  await page.evaluate(async (file) => {
+    const { manager } = window.api;
+    await manager.uninstall('lab/study');
+    await manager.importSettings(file);
+  }, backup);
+  await expect(dock).toHaveCount(0);
+  expect((await item(page, 'lab/study')).installed).toBe(false);
+});

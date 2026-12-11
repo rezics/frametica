@@ -4,7 +4,13 @@
     "name": "Frametica",
     "file": "frametica.user.js",
     "match": ["https://*/*", "http://*/*"],
-    "exclude": ["https://www.youtube.com/*"]
+    "exclude": [
+      "https://www.youtube.com/*",
+      "https://www.bilibili.com/*",
+      "https://t.bilibili.com/*",
+      "https://space.bilibili.com/*",
+      "https://live.bilibili.com/*"
+    ]
   },
   "youtube": {
     "id": "youtube",
@@ -12,5 +18,18 @@
     "file": "frametica.youtube.user.js",
     "match": ["https://www.youtube.com/*"],
     "grants": ["GM_download", "unsafeWindow"]
+  },
+  "bilibili": {
+    "id": "bilibili",
+    "name": "Frametica for Bilibili",
+    "file": "frametica.bilibili.user.js",
+    "match": [
+      "https://www.bilibili.com/*",
+      "https://t.bilibili.com/*",
+      "https://space.bilibili.com/*",
+      "https://live.bilibili.com/*"
+    ],
+    "grants": ["GM_download", "unsafeWindow", "GM_xmlhttpRequest"],
+    "connect": ["api.bilibili.com"]
   }
 }

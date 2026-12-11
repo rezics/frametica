@@ -410,6 +410,7 @@ export const captionTool = definePlugin({
       ctx.get(toolsPanel).add({
         id: 'captions',
         label: 'View subtitles',
+        zh: '查看字幕',
         icon: <Captions size={17} aria-hidden="true" />,
         open() {
           void open();

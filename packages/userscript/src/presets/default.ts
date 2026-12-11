@@ -6,21 +6,12 @@ import { settingsButton } from '@frametica/plugins/settings-button';
 import { toolbarRegistry } from '@frametica/plugins/toolbar-registry';
 import { toolbarRenderer } from '@frametica/plugins/toolbar-renderer';
 import { definePreset } from '../preset';
-import { commonFeatures, commonPlugins } from './shared';
+import { commonFeatures, commonServices } from './shared';
 import metadata from './metadata.json';
 
 export default definePreset({
   ...metadata.default,
-  plugins: [
-    html5Player,
-    ...commonPlugins,
-    toolbarRegistry,
-    toolbarRenderer,
-    floatingToolbarSlots,
-    playbackSpeedControls,
-    frameCaptureButton,
-    settingsButton,
-  ],
-  features: commonFeatures,
-  speedStep: 0.25,
+  id: 'default',
+  services: [html5Player, ...commonServices, toolbarRegistry, toolbarRenderer, floatingToolbarSlots, settingsButton],
+  features: commonFeatures('default', playbackSpeedControls, frameCaptureButton),
 });
