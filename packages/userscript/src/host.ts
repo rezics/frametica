@@ -1,4 +1,4 @@
-import { userMenu } from '@frametica/contracts';
+import { managedDownload, userMenu } from '@frametica/contracts';
 import { definePlugin, startRuntime } from '@frametica/core';
 import { createPreferences } from '@frametica/plugins/preferences';
 import type { Preset } from './preset';
@@ -7,6 +7,41 @@ declare const GM_getValue: ((key: string) => unknown) | undefined;
 declare const GM_setValue: ((key: string, value: unknown) => void) | undefined;
 declare const GM_registerMenuCommand: ((label: string, callback: () => void) => number | string) | undefined;
 declare const GM_unregisterMenuCommand: ((id: number | string) => void) | undefined;
+declare const GM_download:
+  | ((options: {
+      url: string;
+      name: string;
+      onload: () => void;
+      onerror: () => void;
+      ontimeout: () => void;
+    }) => unknown)
+  | undefined;
+
+function downloadPlugin() {
+  return definePlugin({
+    id: 'userscript-download',
+    provides: [managedDownload],
+    activate(ctx) {
+      ctx.provide(managedDownload, async (url, filename) => {
+        if (typeof GM_download !== 'function') return false;
+        const download = GM_download;
+        return new Promise<boolean>((resolve) => {
+          try {
+            download({
+              url: url.href,
+              name: filename,
+              onload: () => resolve(true),
+              onerror: () => resolve(false),
+              ontimeout: () => resolve(false),
+            });
+          } catch {
+            resolve(false);
+          }
+        });
+      });
+    },
+  });
+}
 
 function menuPlugin() {
   return definePlugin({
@@ -53,7 +88,10 @@ export async function runUserscript(preset: Preset) {
       (flags) => runtime?.setEnabled(flags),
       preset.showSpeedPanelSetting,
     );
-    runtime = startRuntime([menuPlugin(), settings.plugin, ...preset.plugins], settings.initiallyDisabled);
+    runtime = startRuntime(
+      [menuPlugin(), downloadPlugin(), settings.plugin, ...preset.plugins],
+      settings.initiallyDisabled,
+    );
   } catch (error) {
     document.documentElement.removeAttribute(owner);
     throw error;

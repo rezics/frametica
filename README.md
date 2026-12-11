@@ -13,7 +13,9 @@ On YouTube, **Settings → Playback speed** opens the native speed controls by d
 
 The subtitle widget exports the active YouTube transcript as WebVTT. It uses the language selected in YouTube's transcript panel and estimates cue end times from adjacent starts when the transcript supplies only start times. Videos with a usable YouTube transcript support this export. [YouTube transcript help](https://support.google.com/youtube/answer/15930243)
 
-In normal view, the right-edge box button peeks out and slides into view when hovered or focused. The tools are hidden in theater mode, YouTube fullscreen, and Frametica web fullscreen. **Web fullscreen** sits next to the native fullscreen control and fills the current browser viewport. Select it again or press **Esc** to return to the previous layout.
+In normal view, the right-edge box button peeks out and slides into view when hovered or focused. **View cover** opens a full-viewport image viewer with link, open-original, and download actions. Press **Esc**, select the close button, or click the space around the image to dismiss it. **View subtitles** opens a transcript with timestamps, text copy, and WebVTT download. The tools are hidden in theater mode, YouTube fullscreen, and Frametica web fullscreen.
+
+**Web fullscreen** sits next to the native fullscreen control and fills the current browser viewport. Select it again or press **Esc** to return to the previous layout.
 
 ## Build and install
 

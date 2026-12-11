@@ -1,71 +1,167 @@
-import { exportCaptions, players } from '@frametica/contracts';
+import { players, readCaptions } from '@frametica/contracts';
+import type { CaptionTranscript } from '@frametica/contracts';
 import { definePlugin } from '@frametica/core';
 import { Button } from '@frametica/ui/button';
-import { ToolCard, ToolStatus } from '@frametica/ui/tool-card';
 import { toolsPanel } from '@frametica/ui/tools';
-import { Captions as CaptionsIcon, Download } from 'lucide-react';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createModal, Viewer } from '@frametica/ui/viewer';
+import type { ModalMount } from '@frametica/ui/viewer';
+import { Captions, Copy, Download, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { downloadBlob } from '../shared/download';
+
+function formatTime(milliseconds: number) {
+  const seconds = Math.floor(milliseconds / 1000);
+  const unit = (value: number) => String(value).padStart(2, '0');
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds / 60) % 60;
+  return `${hours ? `${hours}:${unit(minutes)}` : minutes}:${unit(seconds % 60)}`;
+}
 
 export const captionTool = definePlugin({
   id: 'caption-tool',
-  requires: [exportCaptions, players, toolsPanel],
+  requires: [readCaptions, players, toolsPanel],
   activate(ctx) {
     const service = ctx.get(players);
-    const save = ctx.get(exportCaptions);
-    const snapshot = () => {
-      const player = service.current();
-      return player && JSON.stringify([player.id, player.mediaId]);
-    };
-    function Captions() {
-      const key = useSyncExternalStore(service.watch, snapshot);
-      return <CaptionDownload key={key} />;
-    }
-    function CaptionDownload() {
-      const [status, setStatus] = useState('');
-      const [busy, setBusy] = useState(false);
-      const request = useRef<AbortController>(null);
-      useEffect(() => () => request.current?.abort(), []);
+    const read = ctx.get(readCaptions);
+    const viewer = createModal('captions');
+    let activeMedia: string | undefined;
+    ctx.onDispose(
+      service.watch(() => {
+        if (service.current()?.mediaId === activeMedia) return;
+        activeMedia = undefined;
+        viewer.dispose();
+      }),
+    );
+    ctx.onDispose(viewer.dispose);
 
-      async function download() {
-        const player = service.current();
-        if (!player || request.current) return;
-        const running = new AbortController();
-        request.current = running;
-        setBusy(true);
-        setStatus('Loading the current transcript…');
+    function Transcript({ playerId, ...mount }: ModalMount & { playerId: string }) {
+      const [transcript, setTranscript] = useState<CaptionTranscript>();
+      const [error, setError] = useState('');
+      const [status, setStatus] = useState('');
+      const [retry, setRetry] = useState(0);
+      useEffect(() => {
+        const request = new AbortController();
+        void read(playerId, request.signal).then(
+          (result) => {
+            if (!request.signal.aborted) setTranscript(result);
+          },
+          (reason: unknown) => {
+            if (!request.signal.aborted)
+              setError(reason instanceof Error ? reason.message : 'Could not load subtitles.');
+          },
+        );
+        return () => request.abort();
+      }, [playerId, retry]);
+      async function copy() {
+        if (!transcript) return;
         try {
-          const { blob, filename } = await save(player.id, running.signal);
-          if (running.signal.aborted) return;
+          await navigator.clipboard.writeText(transcript.cues.map(({ text }) => text).join('\n'));
+          setStatus('Transcript copied.');
+        } catch {
+          setStatus('Could not copy the transcript.');
+        }
+      }
+      function save() {
+        if (!transcript) return;
+        try {
+          const { blob, filename } = transcript.exportVtt();
           downloadBlob(blob, filename);
           setStatus('Subtitle file downloaded.');
-        } catch (error) {
-          if (!running.signal.aborted)
-            setStatus(error instanceof Error ? error.message : 'Could not export subtitles.');
-        } finally {
-          request.current = null;
-          if (!running.signal.aborted) setBusy(false);
+        } catch (reason) {
+          setStatus(reason instanceof Error ? reason.message : 'Could not export subtitles.');
         }
       }
       return (
-        <ToolCard title="Subtitles" icon={<CaptionsIcon size={15} aria-hidden="true" />}>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            aria-label="Download subtitles as VTT"
-            disabled={busy}
-            onClick={() => {
-              void download();
-            }}
+        <Viewer {...mount} title="Subtitles" closeIcon={<X size={18} aria-hidden="true" />}>
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3">
+            <span className="text-xs text-muted-foreground">
+              {transcript ? `${transcript.cues.length} cues` : 'Transcript'}
+            </span>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!transcript}
+                onClick={() => {
+                  void copy();
+                }}
+              >
+                <Copy size={15} aria-hidden="true" />
+                Copy text
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!transcript}
+                aria-label="Download subtitles as VTT"
+                onClick={save}
+              >
+                <Download size={15} aria-hidden="true" />
+                Download VTT
+              </Button>
+            </div>
+          </div>
+          <div className="min-h-0 overflow-auto px-5 py-4">
+            {transcript ? (
+              <ol aria-label="Transcript" className="space-y-2">
+                {transcript.cues.map(({ startMs, text }, index) => (
+                  <li
+                    key={`${startMs}-${index}`}
+                    className="grid grid-cols-[auto_1fr] items-start gap-3 rounded-lg bg-muted px-3 py-2.5"
+                  >
+                    <span className="min-w-9 pt-0.5 font-mono text-xs text-muted-foreground tabular-nums">
+                      {formatTime(startMs)}
+                    </span>
+                    <p className="leading-relaxed whitespace-pre-wrap">{text}</p>
+                  </li>
+                ))}
+              </ol>
+            ) : error ? (
+              <div className="space-y-3 py-2">
+                <p role="alert" className="text-destructive">
+                  {error}
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setError('');
+                    setRetry((attempt) => attempt + 1);
+                  }}
+                >
+                  Try again
+                </Button>
+              </div>
+            ) : (
+              <p role="status" className="py-2 text-muted-foreground">
+                Loading transcript…
+              </p>
+            )}
+          </div>
+          <p
+            role="status"
+            className="shrink-0 border-t border-border px-5 py-2.5 text-xs text-muted-foreground empty:sr-only"
           >
-            <Download size={15} aria-hidden="true" />
-            Download VTT
-          </Button>
-          <ToolStatus>{status}</ToolStatus>
-        </ToolCard>
+            {status}
+          </p>
+        </Viewer>
       );
     }
-    ctx.onDispose(ctx.get(toolsPanel).add({ id: 'captions', View: Captions }));
+    ctx.onDispose(
+      ctx.get(toolsPanel).add({
+        id: 'captions',
+        label: 'View subtitles',
+        icon: <Captions size={17} aria-hidden="true" />,
+        open() {
+          const player = service.current();
+          if (!player) return;
+          activeMedia = player.mediaId;
+          viewer.open((mount) => <Transcript playerId={player.id} {...mount} />);
+        },
+      }),
+    );
   },
 });

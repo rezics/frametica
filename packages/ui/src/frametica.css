@@ -95,8 +95,8 @@
   transition: transform 150ms ease-out;
 }
 
-:host(:hover) .fm-tools-trigger,
-:host(:focus-within) .fm-tools-trigger,
+:host(:not([data-dismissed]):hover) .fm-tools-trigger,
+:host(:not([data-dismissed])) .fm-tools-trigger:focus-visible,
 :host([data-open]) .fm-tools-trigger {
   transform: translateX(0);
 }

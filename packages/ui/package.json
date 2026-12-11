@@ -6,11 +6,12 @@
   "exports": {
     "./button": "./src/shadcn/button.tsx",
     "./dialog": "./src/shadcn/dialog.tsx",
+    "./select": "./src/shadcn/select.tsx",
     "./switch": "./src/shadcn/switch.tsx",
     "./icons": "./src/icons.ts",
     "./surface": "./src/surface.tsx",
     "./tools": "./src/tools.ts",
-    "./tool-card": "./src/tool-card.tsx"
+    "./viewer": "./src/viewer.tsx"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",

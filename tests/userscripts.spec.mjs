@@ -54,6 +54,7 @@ async function mockThumbnails(page, onThumbnail = async () => {}) {
     await route
       .fulfill({
         contentType: 'image/svg+xml',
+        headers: { 'access-control-allow-origin': '*' },
         body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="270"></svg>`,
       })
       .catch((error) => {
@@ -80,6 +81,8 @@ test('builds self-contained, differently scoped scripts from independent presets
   }
   expect(generalScript).toContain('html5-player');
   expect(generalScript).not.toContain('youtube-player');
+  expect(generalScript).not.toContain('@grant        GM_download');
+  expect(youtubeScript).toContain('@grant        GM_download');
   expect(generalScript).toMatch(/^\/\/ @exclude\s+https:\/\/www.youtube.com\/\*/m);
   expect(youtubeScript).toContain('youtube-player');
   expect(youtubeScript).not.toContain('html5-player');
@@ -212,6 +215,14 @@ test('the right tools panel downloads the active YouTube transcript as WebVTT', 
   expect((await trigger.boundingBox()).x).toBeGreaterThan(page.viewportSize().width - 40);
   await expect(page.getByRole('button', { name: 'Download subtitles as VTT' })).toBeHidden();
   await trigger.click();
+  await page.getByRole('button', { name: 'View subtitles' }).click();
+  const viewer = page.getByRole('dialog', { name: 'Subtitles' });
+  await expect(viewer.getByRole('list', { name: 'Transcript' })).toContainText('First & second.');
+  await expect(viewer.getByText('0:12', { exact: true })).toBeVisible();
+  await expect(page.locator('[target-id="PAmodern_transcript_view"]')).toBeHidden();
+  await expect(page.getByRole('region', { name: 'Frametica tools' })).toBeHidden();
+  const rect = await viewer.boundingBox();
+  expect(rect.x + rect.width / 2).toBeCloseTo(page.viewportSize().width / 2, 0);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Download subtitles as VTT' }).click(),
@@ -220,8 +231,31 @@ test('the right tools panel downloads the active YouTube transcript as WebVTT', 
   expect(await readFile(await download.path(), 'utf8')).toContain(
     'WEBVTT\n\n00:00:12.000 --> 00:00:15.000\nFirst &amp; second.',
   );
-  await page.getByRole('button', { name: 'Close Frametica tools' }).press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(viewer).toHaveCount(0);
   await expect(trigger).toBeFocused();
+});
+
+test('closing the dock with X or the launcher immediately tucks the box back in', async ({ page }) => {
+  await mockHost(page, new URL(youtubeUrl).origin);
+  await mockThumbnails(page);
+  await page.goto(youtubeUrl);
+  await page.addScriptTag({ path: youtube });
+  const launcher = page.getByRole('button', { name: 'Frametica tools', exact: true });
+  const panel = page.getByRole('region', { name: 'Frametica tools' });
+  const { width, height } = page.viewportSize();
+  const position = () => launcher.boundingBox().then((box) => box.x);
+  await launcher.click();
+  await panel.getByRole('button', { name: 'Close Frametica tools' }).click();
+  await expect(panel).toBeHidden();
+  await expect.poll(position).toBeCloseTo(width - 20);
+  await page.mouse.move(width - 2, height / 2);
+  await expect.poll(position).toBeCloseTo(width - 40);
+  await launcher.click();
+  await expect(panel).toBeVisible();
+  await launcher.click();
+  await expect(panel).toBeHidden();
+  await expect.poll(position).toBeCloseTo(width - 20);
 });
 
 test('the right tools launcher slides out only in normal mode, including through fullscreen transitions', async ({
@@ -319,7 +353,12 @@ test('advanced default and custom speeds persist, while disabling restores nativ
   await editor.getByRole('button', { name: 'Remove 0.75×', exact: true }).click();
   await expect(editor.getByRole('button', { name: 'Play at 0.75×', exact: true })).toHaveCount(0);
   await page.evaluate(() => window.frameticaMenus.get('Frametica settings')());
-  await page.getByLabel('Default playback speed panel').selectOption('advanced');
+  const settings = page.getByRole('dialog', { name: 'Frametica settings' });
+  await expect(settings.locator('select')).toHaveCount(0);
+  const speedMode = settings.getByRole('combobox', { name: 'Default playback speed panel' });
+  await speedMode.click();
+  await page.getByRole('option', { name: 'Advanced', exact: true }).click();
+  await expect(speedMode).toHaveText('Advanced');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.reload();
   await page.addScriptTag({ path: youtube });
@@ -402,12 +441,36 @@ test('YouTube opens and copies only the current video thumbnail after a slow pre
   await page.addScriptTag({ path: youtube });
   await started;
   await navigateYouTube(page, 'BBBBBBBBBBB');
-  await page.getByRole('button', { name: 'Frametica tools', exact: true }).click();
-  const open = page.getByRole('button', { name: 'Open video thumbnail' });
+  const launcher = page.getByRole('button', { name: 'Frametica tools', exact: true });
+  const showCover = page.getByRole('button', { name: 'View cover' });
+  const lightbox = page.getByRole('dialog', { name: 'Video cover' });
+  async function openCover() {
+    await launcher.click();
+    await showCover.click();
+    await expect(lightbox).toBeVisible();
+  }
+  await openCover();
+  const open = lightbox.getByRole('button', { name: 'Open original image' });
   await expect(open).toBeEnabled();
   releasePrevious();
   await open.click();
-  await page.getByRole('button', { name: 'Copy video thumbnail link' }).click();
+  await lightbox.getByRole('button', { name: 'Copy cover link' }).click();
   const links = await page.evaluate(() => [window.openedThumbnail, window.copiedThumbnail]);
   expect(links).toEqual(Array(2).fill('https://i.ytimg.com/vi/BBBBBBBBBBB/sddefault.jpg'));
+  expect(await lightbox.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize() });
+  await lightbox.getByRole('img', { name: 'Video cover' }).click();
+  await expect(lightbox).toBeVisible();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    lightbox.getByRole('button', { name: 'Download cover' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('cover-BBBBBBBBBBB.jpg');
+  await page.mouse.click(10, 10);
+  await expect(lightbox).toHaveCount(0);
+  await openCover();
+  await page.keyboard.press('Escape');
+  await expect(lightbox).toHaveCount(0);
+  await openCover();
+  await lightbox.getByRole('button', { name: 'Close video cover' }).click();
+  await expect(lightbox).toHaveCount(0);
 });

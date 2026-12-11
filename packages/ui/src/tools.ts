@@ -1,9 +1,12 @@
 import { capability, notifications } from '@frametica/core';
-import type { ComponentType } from 'react';
+import type { ReactNode } from 'react';
 
 interface ToolWidget {
   id: string;
-  View: ComponentType;
+  label: string;
+  icon: ReactNode;
+  open: () => void;
+  placement?: 'header';
 }
 
 export const toolsPanel = capability<{ add(widget: ToolWidget): () => void }>('tools-panel');

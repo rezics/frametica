@@ -163,6 +163,16 @@ export const captionProvider = capability<{
   read(player: Player, signal: AbortSignal): Promise<readonly CaptionCue[]>;
 }>('caption-provider');
 
+export interface CaptionTranscript {
+  readonly cues: readonly CaptionCue[];
+  exportVtt(): { blob: Blob; filename: string };
+}
+
+export const readCaptions =
+  capability<(playerId: string, signal: AbortSignal) => Promise<CaptionTranscript>>('captions.read');
+
+export const managedDownload = capability<(url: URL, filename: string) => Promise<boolean>>('userscript.download');
+
 export const exportCaptions = capability<
   (
     playerId: string,

@@ -3,9 +3,10 @@ import type { FeatureOption, PreferencesService } from '@frametica/contracts';
 import { definePlugin } from '@frametica/core';
 import { Button } from '@frametica/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@frametica/ui/dialog';
-import { createUiSurface } from '@frametica/ui/surface';
+import { Select } from '@frametica/ui/select';
 import { Switch } from '@frametica/ui/switch';
-import { Box, Maximize, Play, Settings as SettingsIcon, X } from 'lucide-react';
+import { createModal } from '@frametica/ui/viewer';
+import { Box, Check, ChevronDown, Maximize, Play, Settings as SettingsIcon, X } from 'lucide-react';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import type { FormEvent } from 'react';
 
@@ -18,6 +19,10 @@ const sections = [
 
 const inputStyle =
   'h-9 rounded-lg border border-input bg-background px-2.5 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
+const speedPanels = [
+  { value: 'native', label: 'YouTube native' },
+  { value: 'advanced', label: 'Advanced' },
+] as const;
 
 function Settings({
   settings,
@@ -75,11 +80,11 @@ function Settings({
       }}
     >
       <DialogContent portal={portal} initialFocus={initialFocus} finalFocus={false}>
-        <header className="flex shrink-0 items-center gap-3 border-b border-border px-5 py-4">
-          <span className="grid size-9 place-items-center rounded-lg bg-accent text-accent-foreground">
-            <SettingsIcon size={18} aria-hidden="true" />
+        <header className="flex shrink-0 items-center gap-3.5 border-b border-border px-5 py-4 sm:px-7 sm:py-5">
+          <span className="grid size-10 place-items-center rounded-lg bg-accent text-accent-foreground">
+            <SettingsIcon size={20} aria-hidden="true" />
           </span>
-          <DialogTitle className="flex-1 text-base font-semibold">Frametica settings</DialogTitle>
+          <DialogTitle className="flex-1 text-xl font-semibold tracking-tight">Frametica settings</DialogTitle>
           <DialogDescription className="sr-only">Manage playback, display, and video tools.</DialogDescription>
           <Button
             type="button"
@@ -101,16 +106,15 @@ function Settings({
           <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
             <nav
               aria-label="Settings sections"
-              className="flex shrink-0 gap-1 overflow-x-auto border-b border-border bg-muted p-2 sm:w-[156px] sm:flex-col sm:border-r sm:border-b-0 sm:p-3"
+              className="flex shrink-0 gap-1 overflow-x-auto border-b border-border bg-muted/50 p-2 sm:w-[186px] sm:flex-col sm:border-r sm:border-b-0 sm:p-4"
             >
               {visibleSections.map(({ id, label, Icon }) => (
                 <Button
                   key={id}
                   type="button"
                   variant="ghost"
-                  size="sm"
                   ref={id === 'playback' ? initialFocus : undefined}
-                  className="justify-start text-muted-foreground aria-[current=true]:bg-accent aria-[current=true]:text-accent-foreground"
+                  className="justify-start px-3 text-muted-foreground aria-[current=true]:bg-accent aria-[current=true]:text-accent-foreground"
                   aria-current={section === id ? 'true' : undefined}
                   onClick={() => setSection(id)}
                 >
@@ -120,20 +124,20 @@ function Settings({
               ))}
             </nav>
             <section
-              className="min-h-[220px] min-w-0 flex-1 overflow-auto px-5 py-4"
+              className="min-h-0 min-w-0 flex-1 overflow-auto px-5 py-5 sm:min-h-[min(330px,calc(100dvh-200px))] sm:px-7 sm:py-6"
               aria-labelledby="fm-settings-section"
             >
-              <h2 id="fm-settings-section" className="mb-1 text-lg font-semibold">
+              <h2 id="fm-settings-section" className="mb-4 text-xl font-semibold tracking-tight">
                 {sections.find(({ id }) => id === section)?.label}
               </h2>
-              <div className="divide-y divide-border">
+              <div className="divide-y divide-border rounded-xl border border-border px-4">
                 {featuresInSection.map((feature) => (
-                  <div key={feature.id} className="flex items-center justify-between gap-4 py-3">
+                  <div key={feature.id} className="flex items-center justify-between gap-4 py-4">
                     <div>
                       <label className="font-medium" htmlFor={`fm-${feature.id}`}>
                         {feature.label}
                       </label>
-                      <p className="mt-0.5 text-xs text-muted-foreground" id={`fm-help-${feature.id}`}>
+                      <p className="mt-1 text-xs text-muted-foreground" id={`fm-help-${feature.id}`}>
                         {feature.description}
                       </p>
                     </div>
@@ -149,25 +153,26 @@ function Settings({
                 ))}
                 {section === 'playback' &&
                   (settings.showSpeedPanelSetting ? (
-                    <div className="flex flex-wrap items-center justify-between gap-3 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3 py-4">
                       <div>
-                        <label className="font-medium" htmlFor="fm-speed-panel">
+                        <label className="font-medium" htmlFor="fm-speed-panel" id="fm-speed-panel-label">
                           Default playback speed panel
                         </label>
                         <p className="mt-0.5 text-xs text-muted-foreground">
                           Choose what opens from YouTube’s speed menu.
                         </p>
                       </div>
-                      <select
-                        className={inputStyle}
+                      <Select
                         id="fm-speed-panel"
+                        labelId="fm-speed-panel-label"
+                        items={speedPanels}
+                        portal={portal}
                         disabled={saving || speedEnabled === false}
                         value={panel ?? saved.speedPanel}
-                        onChange={(event) => setPanel(event.target.value === 'advanced' ? 'advanced' : 'native')}
-                      >
-                        <option value="native">YouTube native</option>
-                        <option value="advanced">Advanced</option>
-                      </select>
+                        onChange={setPanel}
+                        chevron={<ChevronDown size={15} aria-hidden="true" />}
+                        check={<Check size={15} aria-hidden="true" />}
+                      />
                     </div>
                   ) : (
                     <div className="flex items-center justify-between gap-3 py-3">
@@ -196,7 +201,7 @@ function Settings({
               </div>
             </section>
           </div>
-          <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border bg-background px-5 py-3">
+          <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border bg-background px-5 py-3.5 sm:px-7 sm:py-4">
             {error && (
               <p role="alert" className="mr-auto text-xs text-destructive">
                 {error}
@@ -221,33 +226,9 @@ export const settingsPanel = definePlugin({
   provides: [openSettings],
   activate(ctx) {
     const settings = ctx.get(preferences);
-    let dispose: (() => void) | undefined;
-    function open() {
-      if (dispose) return;
-      let opener = document.activeElement;
-      while (opener?.shadowRoot?.activeElement) opener = opener.shadowRoot.activeElement;
-      const host = document.createElement('div');
-      host.dataset.frameticaSettings = '';
-      const parent =
-        document.fullscreenElement ?? document.querySelector('[data-frametica-web-fullscreen]') ?? document.body;
-      parent.append(host);
-      const surface = createUiSurface(host);
-      dispose = () => {
-        dispose = undefined;
-        surface.dispose();
-        if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
-      };
-      surface.render(
-        <Settings
-          settings={settings}
-          portal={surface.portal}
-          close={() => {
-            queueMicrotask(() => dispose?.());
-          }}
-        />,
-      );
-    }
-    ctx.onDispose(() => dispose?.());
+    const view = createModal('settings');
+    const open = () => view.open((mount) => <Settings settings={settings} {...mount} />);
+    ctx.onDispose(view.dispose);
     ctx.onDispose(ctx.get(userMenu).register('Frametica settings', open));
     ctx.provide(openSettings, open);
   },

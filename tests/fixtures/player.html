@@ -79,6 +79,7 @@
       visibility="ENGAGEMENT_PANEL_VISIBILITY_HIDDEN"
       hidden
     >
+      <div id="visibility-button"><button type="button" id="close-transcript">Close native transcript</button></div>
       <transcript-segment-view-model
         ><div class="ytwTranscriptSegmentViewModelTimestamp">0:12</div>
         <span role="text">First &amp; second.</span></transcript-segment-view-model
@@ -115,6 +116,11 @@
       const panel = document.querySelector('[target-id="PAmodern_transcript_view"]');
       panel.hidden = false;
       panel.setAttribute('visibility', 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED');
+    });
+    document.querySelector('#close-transcript').addEventListener('click', () => {
+      const panel = document.querySelector('[target-id="PAmodern_transcript_view"]');
+      panel.hidden = true;
+      panel.setAttribute('visibility', 'ENGAGEMENT_PANEL_VISIBILITY_HIDDEN');
     });
   </script>
 </html>

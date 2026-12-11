@@ -79,7 +79,8 @@ async function readTranscript(player: Player, signal: AbortSignal) {
     );
   }
 
-  if (!panel()) {
+  const openHere = !panel();
+  if (openHere) {
     const opener = () =>
       scope()?.querySelector<HTMLButtonElement>('ytd-video-description-transcript-section-renderer button') ??
       undefined;
@@ -93,22 +94,26 @@ async function readTranscript(player: Player, signal: AbortSignal) {
     show.click();
   }
 
-  const cues = await waitFor(
-    () => {
-      const open = panel();
-      if (!open) return undefined;
-      const result = readCues(open);
-      return result.length ? result : undefined;
-    },
-    signal,
-    9000,
-  );
-  if (!cues) throw new Error('YouTube did not load the transcript. Try opening it in the video description.');
-  const search = panel()?.querySelector<HTMLInputElement>(
-    'input[type="search"], input[role="searchbox"], #search-input input',
-  );
-  if (search?.value.trim()) throw new Error('Clear the transcript search before exporting the captions.');
-  return cues;
+  try {
+    const cues = await waitFor(
+      () => {
+        const open = panel();
+        if (!open) return undefined;
+        const result = readCues(open);
+        return result.length ? result : undefined;
+      },
+      signal,
+      9000,
+    );
+    if (!cues) throw new Error('YouTube did not load the transcript. Try opening it in the video description.');
+    const search = panel()?.querySelector<HTMLInputElement>(
+      'input[type="search"], input[role="searchbox"], #search-input input',
+    );
+    if (search?.value.trim()) throw new Error('Clear the YouTube transcript search to view all subtitles.');
+    return cues;
+  } finally {
+    if (openHere) panel()?.querySelector<HTMLElement>('#visibility-button button, button#visibility-button')?.click();
+  }
 }
 
 export const youtubeCaptions = definePlugin({

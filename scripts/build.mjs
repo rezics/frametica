@@ -62,6 +62,7 @@ for (const preset of selected) {
     '// @grant        GM_setValue',
     '// @grant        GM_registerMenuCommand',
     '// @grant        GM_unregisterMenuCommand',
+    ...(preset.grants ?? []).map((grant) => `// @grant        ${grant}`),
     '// ==/UserScript==',
     `// SPDX-License-Identifier: ${license}`,
     `// Corresponding source: ${source}`,

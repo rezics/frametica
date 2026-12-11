@@ -1,4 +1,4 @@
-import { captionProvider, exportCaptions, players, requirePlayer } from '@frametica/contracts';
+import { captionProvider, exportCaptions, players, readCaptions, requirePlayer } from '@frametica/contracts';
 import type { CaptionCue } from '@frametica/contracts';
 import { definePlugin } from '@frametica/core';
 
@@ -33,17 +33,19 @@ function vtt(cues: readonly CaptionCue[]) {
 export const captionExport = definePlugin({
   id: 'caption-export',
   requires: [captionProvider, players],
-  provides: [exportCaptions],
+  provides: [readCaptions, exportCaptions],
   activate(ctx) {
     const service = ctx.get(players);
     const provider = ctx.get(captionProvider);
-    ctx.provide(exportCaptions, async (id, signal) => {
+    async function read(id: string, signal: AbortSignal) {
       const player = requirePlayer(service, id);
       const cues = await provider.read(player, signal);
       signal.throwIfAborted();
       if (requirePlayer(service, id).mediaId !== player.mediaId) throw new Error('The active video changed.');
       const suffix = /^[\w-]{1,64}$/.test(player.mediaId) ? `-${player.mediaId}` : '';
-      return { blob: vtt(cues), filename: `captions${suffix}.vtt` };
-    });
+      return { cues, exportVtt: () => ({ blob: vtt(cues), filename: `captions${suffix}.vtt` }) };
+    }
+    ctx.provide(readCaptions, read);
+    ctx.provide(exportCaptions, async (id, signal) => (await read(id, signal)).exportVtt());
   },
 });
