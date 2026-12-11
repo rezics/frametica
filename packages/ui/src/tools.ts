@@ -7,6 +7,8 @@ export interface ToolWidget {
   zh?: string;
   icon: ReactNode;
   open: () => void;
+  /** Only page tools can run without a current player. */
+  scope?: 'player' | 'page';
   placement?: 'header';
 }
 

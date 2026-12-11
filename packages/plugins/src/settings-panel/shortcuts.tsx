@@ -1,10 +1,11 @@
 import type { ShortcutAction, ShortcutBinding, ShortcutPreference, ShortcutPreferences } from '@frametica/contracts';
 import { Button } from '@frametica/ui/button';
 import { Switch } from '@frametica/ui/switch';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Search, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { defaultShortcuts, shortcutKey, shortcutLabel } from '../shortcuts/keys';
+import { useManager } from './session';
 
 export function ShortcutSettings({
   actions,
@@ -17,6 +18,8 @@ export function ShortcutSettings({
   disabled: boolean;
   onChange: (id: string, value: ShortcutPreference | undefined) => void;
 }) {
+  const { t, snapshot } = useManager();
+  const [query, setQuery] = useState('');
   const [recording, setRecording] = useState<string>();
   const [error, setError] = useState<{ id: string; message: string }>();
   const preference = (action: ShortcutAction) => values[action.id] ?? defaultShortcuts(action);
@@ -31,7 +34,11 @@ export function ShortcutSettings({
         const conflict =
           current.enabled && current.bindings.find((binding) => binding.enabled && keys.includes(binding.key));
         if (conflict) {
-          setError({ id: action.id, message: `${shortcutLabel(conflict.key)} is already assigned to ${other.label}.` });
+          const key = shortcutLabel(conflict.key);
+          setError({
+            id: action.id,
+            message: t(`${key} is already assigned to ${other.label}.`, `${key} 已分配给「${other.label}」。`),
+          });
           return false;
         }
       }
@@ -50,7 +57,11 @@ export function ShortcutSettings({
     if (!key) return;
     const current = preference(action);
     if (current.bindings.some((binding, position) => position !== index && binding.key === key)) {
-      setError({ id: action.id, message: `${shortcutLabel(key)} is already listed for ${action.label}.` });
+      const label = shortcutLabel(key);
+      setError({
+        id: action.id,
+        message: t(`${label} is already listed for ${action.label}.`, `「${action.label}」已使用 ${label}。`),
+      });
       return;
     }
     const bindings = [...current.bindings];
@@ -58,19 +69,50 @@ export function ShortcutSettings({
     if (update(action, { ...current, bindings })) setRecording(undefined);
   }
 
+  const needle = query.trim().toLocaleLowerCase();
+  const visible = actions.filter(
+    (action) =>
+      !needle ||
+      [action.label, ...preference(action).bindings.map((binding) => shortcutLabel(binding.key))]
+        .join(' ')
+        .toLocaleLowerCase()
+        .includes(needle),
+  );
   const groups = [
-    { name: 'Frametica', actions: actions.filter((action) => !action.native) },
-    { name: 'YouTube', actions: actions.filter((action) => action.native) },
+    { name: 'Frametica', actions: visible.filter((action) => !action.native) },
+    {
+      name: { youtube: 'YouTube', default: 'HTML5', bilibili: t('Bilibili', '哔哩哔哩') }[snapshot.site],
+      actions: visible.filter((action) => action.native),
+    },
   ];
 
   return (
     <div className="space-y-5">
+      {actions.length > 0 && (
+        <label className="fm-search mx-0">
+          <Search size={15} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label={t('Search shortcuts', '搜索快捷键')}
+            placeholder={t('Search shortcuts', '搜索快捷键')}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
+      )}
+      {!visible.length && (
+        <p className="text-sm text-muted-foreground">
+          {actions.length
+            ? t('No matching shortcuts.', '没有匹配的快捷键。')
+            : t('No active plugins provide shortcuts.', '已启用的插件没有提供快捷键。')}
+        </p>
+      )}
       {groups
         .filter((group) => group.actions.length)
         .map((group) => (
           <div key={group.name}>
             <h3 className="mb-2 text-sm font-semibold text-muted-foreground">{group.name}</h3>
-            <div className="divide-y divide-border rounded-xl border border-border px-3 sm:px-4">
+            <div className="divide-y divide-border">
               {group.actions.map((action) => {
                 const current = preference(action);
                 const setBindings = (bindings: readonly ShortcutBinding[]) => update(action, { ...current, bindings });
@@ -81,7 +123,7 @@ export function ShortcutSettings({
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-medium">{action.label}</span>
                       <Switch
-                        aria-label={`Enable shortcuts for ${action.label}`}
+                        aria-label={t(`Enable shortcuts for ${action.label}`, `启用「${action.label}」快捷键`)}
                         checked={current.enabled}
                         disabled={disabled}
                         onCheckedChange={(enabled) => update(action, { ...current, enabled })}
@@ -98,16 +140,16 @@ export function ShortcutSettings({
                               variant="ghost"
                               size="sm"
                               className="font-mono"
-                              aria-label={`Change ${label}`}
+                              aria-label={t('Change ', '修改 ') + label}
                               disabled={disabled}
                               onClick={() => setRecording(recording === id ? undefined : id)}
                               onBlur={() => setRecording((previous) => (previous === id ? undefined : previous))}
                               onKeyDown={(event) => recordKey(event, action, index)}
                             >
-                              {recording === id ? 'Press a key…' : label}
+                              {recording === id ? t('Press a key…', '请按键…') : label}
                             </Button>
                             <Switch
-                              aria-label={`Enable ${label}`}
+                              aria-label={t('Enable ', '启用 ') + label}
                               checked={binding.enabled}
                               disabled={disabled}
                               onCheckedChange={(enabled) =>
@@ -123,7 +165,7 @@ export function ShortcutSettings({
                               variant="ghost"
                               size="icon"
                               className="size-7"
-                              aria-label={`Remove ${label}`}
+                              aria-label={t('Remove ', '删除 ') + label}
                               disabled={disabled}
                               onClick={() => setBindings(current.bindings.filter((_, position) => position !== index))}
                             >
@@ -142,7 +184,7 @@ export function ShortcutSettings({
                         onKeyDown={(event) => recordKey(event, action, addIndex)}
                       >
                         <Plus size={14} aria-hidden="true" />
-                        {recording === addId ? 'Press a key…' : 'Add key'}
+                        {recording === addId ? t('Press a key…', '请按键…') : t('Add key', '添加按键')}
                       </Button>
                       {values[action.id] && (
                         <Button
@@ -152,7 +194,7 @@ export function ShortcutSettings({
                           disabled={disabled}
                           onClick={() => update(action, undefined)}
                         >
-                          Reset
+                          {t('Reset', '重置')}
                         </Button>
                       )}
                     </div>

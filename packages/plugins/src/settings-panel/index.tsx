@@ -1,293 +1,400 @@
-import { openSettings, preferences, scriptInfo, shortcuts, userMenu } from '@frametica/contracts';
+import { openSettings, pluginManager, preferences, scriptInfo, shortcuts, userMenu } from '@frametica/contracts';
 import type {
   FeatureOption,
+  OptionValue,
+  PluginManager,
   PreferencesService,
   ScriptInfo,
-  ShortcutPreferences,
   ShortcutRegistry,
 } from '@frametica/contracts';
 import { definePlugin } from '@frametica/core';
 import { Button } from '@frametica/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@frametica/ui/dialog';
-import { Select } from '@frametica/ui/select';
-import { Switch } from '@frametica/ui/switch';
+import { previewAppearance } from '@frametica/ui/surface';
+import { toolsPanel } from '@frametica/ui/tools';
+import type { ToolRegistry } from '@frametica/ui/tools';
 import { createModal } from '@frametica/ui/viewer';
-import { Box, Check, ChevronDown, Info, Keyboard, Maximize, Play, Settings as SettingsIcon, X } from 'lucide-react';
-import { useRef, useState, useSyncExternalStore } from 'react';
-import type { FormEvent } from 'react';
+import type { ModalMount } from '@frametica/ui/viewer';
+import {
+  ArrowDownToLine,
+  Boxes,
+  DatabaseBackup,
+  Info,
+  Keyboard,
+  Library,
+  LoaderCircle,
+  Menu,
+  Palette,
+  Rss,
+  ScanLine,
+  X,
+} from 'lucide-react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { AppearanceSettings } from './appearance';
+import { Catalog, groupNames } from './catalog';
+import { About, Backup, Sources } from './sources';
+import { ManagerContext } from './session';
+import type { Draft, Operation, Translate } from './session';
 import { ShortcutSettings } from './shortcuts';
 
-type Section = FeatureOption['group'] | 'shortcuts' | 'about';
 const sections = [
-  { id: 'playback', label: 'Playback', Icon: Play },
-  { id: 'display', label: 'Display', Icon: Maximize },
-  { id: 'tools', label: 'Tools', Icon: Box },
-  { id: 'shortcuts', label: 'Shortcuts', Icon: Keyboard },
+  { id: 'installed', en: 'Installed', zh: '已安装', Icon: Boxes },
+  { id: 'library', en: 'Plugin library', zh: '插件库', Icon: Library },
+  { id: 'updates', en: 'Updates', zh: '可用更新', Icon: ArrowDownToLine },
+  { id: 'sources', en: 'Sources', zh: '订阅源', Icon: Rss },
+  { id: 'shortcuts', en: 'Shortcuts', zh: '快捷键', Icon: Keyboard },
+  { id: 'appearance', en: 'Appearance', zh: '外观与工具栏', Icon: Palette },
+  { id: 'backup', en: 'Backup', zh: '导入与导出', Icon: DatabaseBackup },
+  { id: 'about', en: 'About', zh: '关于', Icon: Info },
 ] as const;
+type Section = (typeof sections)[number]['id'];
+type Group = FeatureOption['group'];
 
-const inputStyle =
-  'h-9 rounded-lg border border-input bg-background px-2.5 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
-const speedPanels = [
-  { value: 'native', label: 'YouTube native' },
-  { value: 'advanced', label: 'Advanced' },
-] as const;
-
-function Settings({
-  settings,
-  shortcutRegistry,
-  info,
-  portal,
-  close,
-}: {
+interface Props extends ModalMount {
   settings: PreferencesService;
   shortcutRegistry: ShortcutRegistry;
+  manager: PluginManager;
+  tools: ToolRegistry;
   info: ScriptInfo;
-  portal: HTMLElement;
-  close: () => void;
-}) {
-  const saved = useSyncExternalStore(settings.watch, settings.get);
-  const actions = useSyncExternalStore(shortcutRegistry.watch, shortcutRegistry.list);
-  const [section, setSection] = useState<Section>('playback');
-  const [enabled, setEnabled] = useState<Record<string, boolean>>({});
-  const [panel, setPanel] = useState<'native' | 'advanced'>();
-  const [step, setStep] = useState<string>();
-  const [shortcutEdits, setShortcutEdits] = useState<ShortcutPreferences>({});
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const initialFocus = useRef<HTMLButtonElement>(null);
-  const visibleSections = sections.filter(
-    ({ id }) => id === 'playback' || id === 'shortcuts' || settings.features.some((item) => item.group === id),
-  );
-  const featuresInSection = settings.features.filter((item) => item.group === section);
-  const speedEnabled = enabled['playback-speed'] ?? saved.enabled['playback-speed'];
-  const readOnly =
-    section === 'about' &&
-    Object.keys(enabled).length === 0 &&
-    Object.keys(shortcutEdits).length === 0 &&
-    panel === undefined &&
-    step === undefined;
+}
 
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (saving) return;
-    const speedStep = step === undefined ? undefined : Number(step);
-    if (speedStep !== undefined && (!Number.isFinite(speedStep) || speedStep < 0.05 || speedStep > 1)) {
-      setSection('playback');
-      setError('Enter a speed step from 0.05 to 1.');
-      return;
-    }
-    setSaving(true);
-    setError('');
-    try {
-      await settings.update((current) => ({
-        ...(panel ? { speedPanel: panel } : {}),
-        ...(speedStep !== undefined ? { speedStep } : {}),
-        enabled: { ...current.enabled, ...enabled },
-        shortcuts: { ...current.shortcuts, ...shortcutEdits },
-      }));
-      close();
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not save settings.');
-    } finally {
-      setSaving(false);
-    }
+function Settings({ settings, shortcutRegistry, manager, tools, info, portal, close }: Props) {
+  const saved = useSyncExternalStore(settings.watch, settings.get);
+  const snapshot = useSyncExternalStore(manager.watch, manager.get);
+  const actions = useSyncExternalStore(shortcutRegistry.watch, shortcutRegistry.list);
+  const [section, setSection] = useState<Section>('installed');
+  const [group, setGroup] = useState<Group>();
+  const [source, setSource] = useState<string>();
+  const [navOpen, setNavOpen] = useState(false);
+  const [draft, setDraft] = useState<Draft>({});
+  const [busy, setBusy] = useState(false);
+  const [confirmation, confirm] = useState<Operation>();
+  const [message, setMessage] = useState<{ text: string; error?: boolean }>();
+  const initialFocus = useRef<HTMLButtonElement>(null);
+  const navTrigger = useRef<HTMLButtonElement>(null);
+  const nav = useRef<HTMLElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const dirty = Object.keys(draft).length > 0;
+  const language = (draft.appearance ?? saved.appearance).language;
+  const t: Translate = (en, zh) => (language === 'zh' && zh ? zh : en);
+  const current = sections.find((item) => item.id === section) ?? sections[0];
+  const installed = snapshot.plugins.filter((plugin) => plugin.installed);
+  const updates = installed.filter((plugin) => plugin.updateVersion).length;
+  const groups = (Object.keys(groupNames) as Group[]).filter((key) => installed.some((plugin) => plugin.group === key));
+  const preview = installed.find((plugin) => plugin.id === draft.appearance?.skin)?.theme;
+  useLayoutEffect(() => {
+    if (draft.appearance) return previewAppearance(preview, draft.appearance);
+  }, [preview, draft.appearance]);
+
+  useEffect(() => {
+    if (navOpen) nav.current?.querySelector<HTMLButtonElement>('[aria-current]')?.focus();
+  }, [navOpen]);
+
+  function closeNav() {
+    setNavOpen(false);
+    if (navOpen) navTrigger.current?.focus();
   }
 
+  function navigate(next: Section, category?: Group, origin?: string) {
+    closeNav();
+    setSection(next);
+    setGroup(category);
+    setSource(origin);
+    setMessage(undefined);
+  }
+
+  function edit(patch: Draft) {
+    setDraft((previous) => {
+      const next = { ...previous, ...patch };
+      if (patch.enabled) {
+        const changes = Object.entries(patch.enabled).filter(([id, enabled]) => {
+          const original = saved.enabled[id] ?? installed.find((plugin) => plugin.id === id)?.defaultEnabled;
+          return enabled !== original;
+        });
+        if (changes.length) next.enabled = Object.fromEntries(changes);
+        else delete next.enabled;
+      }
+      if (patch.appearance && JSON.stringify(patch.appearance) === JSON.stringify(saved.appearance)) {
+        delete next.appearance;
+      }
+      return next;
+    });
+    setMessage(undefined);
+  }
+
+  function perform(run: () => Promise<void>, success?: string) {
+    if (busy) return;
+    setBusy(true);
+    setMessage(undefined);
+    confirm(undefined);
+    void Promise.resolve()
+      .then(run)
+      .then(() => {
+        if (success) setMessage({ text: success });
+      })
+      .catch((error: unknown) => {
+        setMessage({
+          text: error instanceof Error ? error.message : t('Operation failed.', '操作失败。'),
+          error: true,
+        });
+      })
+      .finally(() => setBusy(false));
+  }
+
+  function save() {
+    perform(async () => {
+      const options: Record<string, Record<string, OptionValue>> = {};
+      for (const [id, patch] of Object.entries(draft.options ?? {})) {
+        const plugin = installed.find((item) => item.id === id);
+        if (!plugin) continue;
+        const valid: Record<string, OptionValue> = {};
+        for (const [key, value] of Object.entries(patch)) {
+          const field = plugin.settings?.[key];
+          if (!field) continue;
+          if (field.type === 'number') {
+            const n = Number(value);
+            if (value === '' || !Number.isFinite(n) || n < field.min || n > field.max) {
+              throw new Error(
+                t(plugin.label, plugin.zh?.label) +
+                  ' · ' +
+                  t(field.label, field.zh) +
+                  ' (' +
+                  field.min +
+                  ' – ' +
+                  field.max +
+                  ')',
+              );
+            }
+            valid[key] = n;
+          } else valid[key] = value;
+        }
+        options[id] = valid;
+      }
+      await settings.update((current) => {
+        const next = { ...current.options };
+        for (const [id, patch] of Object.entries(options)) next[id] = { ...current.options[id], ...patch };
+        return {
+          ...(draft.appearance ? { appearance: draft.appearance } : {}),
+          ...(draft.options ? { options: next } : {}),
+          ...(draft.enabled ? { enabled: { ...current.enabled, ...draft.enabled } } : {}),
+          ...(draft.shortcuts ? { shortcuts: { ...current.shortcuts, ...draft.shortcuts } } : {}),
+        };
+      });
+      close();
+    });
+  }
+
+  const title = t(current.en, current.zh);
+  const site = { default: 'HTML5', youtube: 'YouTube', bilibili: t('Bilibili', '哔哩哔哩') }[snapshot.site];
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !saving) close();
-      }}
+    <ManagerContext.Provider
+      value={{ manager, snapshot, settings, saved, draft, edit, busy, perform, confirm, t, portal }}
     >
-      <DialogContent portal={portal} initialFocus={initialFocus} finalFocus={false}>
-        <header className="flex shrink-0 items-center gap-3.5 border-b border-border px-5 py-4 sm:px-7 sm:py-5">
-          <span className="grid size-10 place-items-center rounded-lg bg-accent text-accent-foreground">
-            <SettingsIcon size={20} aria-hidden="true" />
-          </span>
-          <DialogTitle className="flex-1 text-xl font-semibold tracking-tight">Frametica settings</DialogTitle>
-          <DialogDescription className="sr-only">
-            Manage playback, display, shortcuts, and video tools.
-          </DialogDescription>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Close settings"
-            onClick={close}
-            disabled={saving}
-          >
-            <X size={17} aria-hidden="true" />
-          </Button>
-        </header>
-        <form
-          className="flex min-h-0 flex-1 flex-col"
-          onSubmit={(event) => {
-            void save(event);
-          }}
+      <Dialog
+        open
+        onOpenChange={(open) => {
+          if (open || busy) return;
+          if (navOpen && navTrigger.current?.offsetWidth) closeNav();
+          else close();
+        }}
+      >
+        <DialogContent
+          portal={portal}
+          initialFocus={() => (navTrigger.current?.offsetWidth ? navTrigger.current : initialFocus.current)}
+          finalFocus={false}
+          lang={language}
+          data-manager=""
         >
-          <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
+          <div className="fm-manager">
             <nav
-              aria-label="Settings sections"
-              className="flex shrink-0 gap-1 overflow-x-auto border-b border-border bg-muted/50 p-2 sm:w-[186px] sm:flex-col sm:border-r sm:border-b-0 sm:p-4"
+              ref={nav}
+              id="fm-navigation"
+              data-open={navOpen || undefined}
+              aria-label={t('Settings sections', '设置导航')}
+              className="fm-nav"
             >
-              {visibleSections.map(({ id, label, Icon }) => (
+              <div className="fm-brand">
+                <span className="fm-mark">
+                  <ScanLine size={18} aria-hidden="true" />
+                </span>
+                Frametica
+              </div>
+              {sections.map(({ id, en, zh, Icon }) => (
+                <Fragment key={id}>
+                  {id === 'shortcuts' && <hr />}
+                  <button
+                    type="button"
+                    className="fm-nav-item"
+                    data-section={id}
+                    ref={id === 'installed' ? initialFocus : undefined}
+                    aria-current={section === id && (!group || id !== 'installed') ? 'page' : undefined}
+                    onClick={() => navigate(id)}
+                  >
+                    <Icon size={16} aria-hidden="true" />
+                    {t(en, zh)}
+                    {id === 'updates' && updates > 0 && (
+                      <span className="fm-count" aria-hidden="true">
+                        {updates}
+                      </span>
+                    )}
+                  </button>
+                  {id === 'installed' &&
+                    groups.map((key) => (
+                      <button
+                        type="button"
+                        key={key}
+                        className="fm-nav-item fm-nav-group"
+                        aria-current={section === 'installed' && group === key ? 'page' : undefined}
+                        onClick={() => navigate(id, key)}
+                      >
+                        {t(...groupNames[key])}
+                      </button>
+                    ))}
+                </Fragment>
+              ))}
+            </nav>
+            <div className="flex min-h-0 min-w-0 flex-col">
+              <header className="fm-header">
+                <DialogTitle className="sr-only">{t('Frametica settings', 'Frametica 设置')}</DialogTitle>
+                <DialogDescription className="sr-only">
+                  {t('Manage plugins, shortcuts and preferences.', '管理插件、快捷键与界面偏好。')}
+                </DialogDescription>
                 <Button
-                  key={id}
+                  type="button"
+                  ref={navTrigger}
+                  size="icon-sm"
+                  variant="ghost"
+                  className="fm-nav-trigger"
+                  aria-label={t('Settings sections', '设置导航')}
+                  aria-expanded={navOpen}
+                  aria-controls="fm-navigation"
+                  onClick={() => (navOpen ? closeNav() : setNavOpen(true))}
+                >
+                  <Menu size={17} aria-hidden="true" />
+                </Button>
+                <h2 className="text-lg font-semibold tracking-tight">
+                  {group && section === 'installed' ? t(...groupNames[group]) : title}
+                </h2>
+                <span className="fm-site">{site}</span>
+                <Button
                   type="button"
                   variant="ghost"
-                  ref={id === 'playback' ? initialFocus : undefined}
-                  className="justify-start px-3 text-muted-foreground aria-[current=true]:bg-accent aria-[current=true]:text-accent-foreground"
-                  aria-current={section === id ? 'true' : undefined}
-                  onClick={() => setSection(id)}
+                  size="icon-sm"
+                  aria-label={t('Close settings', '关闭设置')}
+                  onClick={close}
+                  disabled={busy}
                 >
-                  <Icon size={16} aria-hidden="true" />
-                  {label}
+                  <X size={17} aria-hidden="true" />
                 </Button>
-              ))}
-              <Button
-                type="button"
-                variant="ghost"
-                className="justify-start px-3 text-muted-foreground aria-[current=true]:bg-accent aria-[current=true]:text-accent-foreground sm:mt-auto"
-                aria-current={section === 'about' ? 'true' : undefined}
-                onClick={() => setSection('about')}
-              >
-                <Info size={16} aria-hidden="true" />
-                About
-              </Button>
-            </nav>
-            <section
-              className="min-h-0 min-w-0 flex-1 overflow-auto px-5 py-5 sm:min-h-[min(330px,calc(100dvh-200px))] sm:px-7 sm:py-6"
-              aria-labelledby="fm-settings-section"
-            >
-              <h2 id="fm-settings-section" className="mb-4 text-xl font-semibold tracking-tight">
-                {section === 'about' ? 'About' : sections.find(({ id }) => id === section)?.label}
-              </h2>
-              {section === 'about' ? (
-                <dl className="divide-y divide-border rounded-xl border border-border px-4">
-                  <div className="flex items-center justify-between gap-3 py-4">
-                    <dt className="font-medium">Script</dt>
-                    <dd>{info.name}</dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-3 py-4">
-                    <dt className="font-medium">Running version</dt>
-                    <dd className="rounded-md bg-accent px-2 py-1 font-mono text-accent-foreground">{info.version}</dd>
-                  </div>
-                </dl>
-              ) : section === 'shortcuts' ? (
-                <ShortcutSettings
-                  actions={actions}
-                  values={{ ...saved.shortcuts, ...shortcutEdits }}
-                  disabled={saving}
-                  onChange={(id, value) => setShortcutEdits((previous) => ({ ...previous, [id]: value }))}
-                />
+              </header>
+              {section === 'installed' || section === 'library' || section === 'updates' ? (
+                <Catalog key={section + '-' + group + '-' + source} section={section} group={group} source={source} />
               ) : (
-                <div className="divide-y divide-border rounded-xl border border-border px-4">
-                  {featuresInSection.map((feature) => (
-                    <div key={feature.id} className="flex items-center justify-between gap-4 py-4">
-                      <div>
-                        <label className="font-medium" htmlFor={`fm-${feature.id}`}>
-                          {feature.label}
-                        </label>
-                        <p className="mt-1 text-xs text-muted-foreground" id={`fm-help-${feature.id}`}>
-                          {feature.description}
-                        </p>
-                      </div>
-                      <Switch
-                        id={`fm-${feature.id}`}
-                        aria-label={feature.label}
-                        aria-describedby={`fm-help-${feature.id}`}
-                        checked={enabled[feature.id] ?? saved.enabled[feature.id] ?? feature.defaultEnabled}
-                        onCheckedChange={(checked) =>
-                          setEnabled((previous) => ({ ...previous, [feature.id]: checked }))
-                        }
-                        disabled={saving}
-                      />
-                    </div>
-                  ))}
-                  {section === 'playback' &&
-                    (settings.showSpeedPanelSetting ? (
-                      <div className="flex flex-wrap items-center justify-between gap-3 py-4">
-                        <div>
-                          <label className="font-medium" htmlFor="fm-speed-panel" id="fm-speed-panel-label">
-                            Default playback speed panel
-                          </label>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            Choose what opens from YouTube’s speed menu.
-                          </p>
-                        </div>
-                        <Select
-                          id="fm-speed-panel"
-                          labelId="fm-speed-panel-label"
-                          items={speedPanels}
-                          portal={portal}
-                          disabled={saving || speedEnabled === false}
-                          value={panel ?? saved.speedPanel}
-                          onChange={setPanel}
-                          chevron={<ChevronDown size={15} aria-hidden="true" />}
-                          check={<Check size={15} aria-hidden="true" />}
-                        />
-                      </div>
-                    ) : (
-                      <div className="flex items-center justify-between gap-3 py-3">
-                        <div>
-                          <label className="font-medium" htmlFor="fm-speed-step">
-                            Speed step
-                          </label>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            Change applied by the plus and minus buttons.
-                          </p>
-                        </div>
-                        <input
-                          id="fm-speed-step"
-                          type="number"
-                          min="0.05"
-                          max="1"
-                          step="0.01"
-                          required
-                          className={`${inputStyle} w-[76px]`}
-                          value={step ?? saved.speedStep}
-                          onChange={(event) => setStep(event.target.value)}
-                          disabled={saving || speedEnabled === false}
-                        />
-                      </div>
-                    ))}
+                <div className="fm-page" key={section}>
+                  {section === 'sources' && <Sources browse={(id) => navigate('library', undefined, id)} />}
+                  {section === 'shortcuts' && (
+                    <ShortcutSettings
+                      actions={actions}
+                      values={{ ...saved.shortcuts, ...draft.shortcuts }}
+                      disabled={busy}
+                      onChange={(id, value) => edit({ shortcuts: { ...draft.shortcuts, [id]: value } })}
+                    />
+                  )}
+                  {section === 'appearance' && (
+                    <AppearanceSettings registry={tools} openLibrary={() => navigate('library', 'themes')} />
+                  )}
+                  {section === 'backup' && <Backup />}
+                  {section === 'about' && <About info={info} />}
                 </div>
               )}
-            </section>
+              {(dirty || message || busy || section === 'about') && (
+                <footer className="fm-footer">
+                  {busy && (
+                    <LoaderCircle
+                      size={16}
+                      aria-hidden="true"
+                      className="shrink-0 animate-spin motion-reduce:animate-none"
+                    />
+                  )}
+                  <p
+                    role={message?.error ? 'alert' : 'status'}
+                    className={message?.error ? 'text-destructive' : 'text-muted-foreground'}
+                  >
+                    {busy
+                      ? t('Working…', '处理中…')
+                      : (message?.text ?? (dirty ? t('Unsaved changes', '有尚未保存的更改') : ''))}
+                  </p>
+                  {dirty ? (
+                    <>
+                      <Button type="button" variant="outline" onClick={close} disabled={busy}>
+                        {t('Cancel', '取消')}
+                      </Button>
+                      <Button type="button" onClick={save} disabled={busy}>
+                        {t('Save', '保存')}
+                      </Button>
+                    </>
+                  ) : (
+                    section === 'about' && (
+                      <Button type="button" variant="outline" onClick={close} disabled={busy}>
+                        {t('Close', '关闭')}
+                      </Button>
+                    )
+                  )}
+                </footer>
+              )}
+            </div>
           </div>
-          <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border bg-background px-5 py-3.5 sm:px-7 sm:py-4">
-            {error && (
-              <p role="alert" className="mr-auto text-xs text-destructive">
-                {error}
-              </p>
-            )}
-            <Button type="button" variant="outline" onClick={close} disabled={saving}>
-              {readOnly ? 'Close' : 'Cancel'}
-            </Button>
-            {!readOnly && (
-              <Button type="submit" disabled={saving}>
-                {saving ? 'Saving…' : 'Save'}
-              </Button>
-            )}
-          </footer>
-        </form>
-      </DialogContent>
-    </Dialog>
+          {confirmation && (
+            <Dialog
+              open
+              onOpenChange={(open) => {
+                if (!open) confirm(undefined);
+              }}
+            >
+              <DialogContent portal={portal} data-confirm="" initialFocus={cancelRef}>
+                <DialogTitle className="text-lg font-semibold">{confirmation.title}</DialogTitle>
+                <DialogDescription className="my-3 text-sm whitespace-pre-line text-muted-foreground">
+                  {confirmation.description}
+                </DialogDescription>
+                <div className="mt-3 flex justify-end gap-2">
+                  <Button type="button" ref={cancelRef} variant="outline" onClick={() => confirm(undefined)}>
+                    {t('Cancel', '取消')}
+                  </Button>
+                  <Button type="button" onClick={() => perform(confirmation.run, t('Done.', '操作完成。'))}>
+                    {confirmation.action}
+                  </Button>
+                </div>
+              </DialogContent>
+            </Dialog>
+          )}
+        </DialogContent>
+      </Dialog>
+    </ManagerContext.Provider>
   );
 }
 
 export const settingsPanel = definePlugin({
   id: 'settings-panel',
-  requires: [preferences, userMenu, scriptInfo, shortcuts],
+  requires: [preferences, userMenu, scriptInfo, shortcuts, pluginManager, toolsPanel],
   provides: [openSettings],
   activate(ctx) {
     const settings = ctx.get(preferences);
     const shortcutRegistry = ctx.get(shortcuts);
     const info = ctx.get(scriptInfo);
+    const manager = ctx.get(pluginManager);
+    const tools = ctx.get(toolsPanel);
     const view = createModal('settings');
     const open = () =>
-      view.open((mount) => <Settings settings={settings} shortcutRegistry={shortcutRegistry} info={info} {...mount} />);
+      view.open((mount) => (
+        <Settings
+          settings={settings}
+          shortcutRegistry={shortcutRegistry}
+          manager={manager}
+          tools={tools}
+          info={info}
+          {...mount}
+        />
+      ));
     ctx.onDispose(view.dispose);
     ctx.onDispose(ctx.get(userMenu).register('Frametica settings', open));
     ctx.provide(openSettings, open);

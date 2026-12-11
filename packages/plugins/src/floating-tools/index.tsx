@@ -1,14 +1,35 @@
-import { players, playerView } from '@frametica/contracts';
+import { players, playerView, preferences, scriptInfo } from '@frametica/contracts';
+import type { PreferencesService } from '@frametica/contracts';
 import { definePlugin } from '@frametica/core';
 import { Button } from '@frametica/ui/button';
 import { createUiSurface } from '@frametica/ui/surface';
-import { createToolsRegistry, toolsPanel } from '@frametica/ui/tools';
-import { Box, ChevronLeft, X } from 'lucide-react';
+import { createToolsRegistry, orderedTools, toolsPanel } from '@frametica/ui/tools';
+import type { ToolRegistry } from '@frametica/ui/tools';
+import { Box, ChevronRight, X } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
-function Dock({ host, registry }: { host: HTMLElement; registry: ReturnType<typeof createToolsRegistry> }) {
+function Dock({
+  host,
+  registry,
+  settings,
+  pageOnly,
+}: {
+  host: HTMLElement;
+  registry: ToolRegistry;
+  settings: PreferencesService;
+  pageOnly: boolean;
+}) {
   const [open, setOpen] = useState(false);
-  const widgets = useSyncExternalStore(registry.watch, registry.get);
+  const widgets = useSyncExternalStore(registry.watch, registry.get).filter(
+    (widget) => !pageOnly || widget.scope === 'page',
+  );
+  const { appearance } = useSyncExternalStore(settings.watch, settings.get);
+  const chinese = appearance.language === 'zh';
+  const title = chinese ? 'Frametica 工具' : 'Frametica tools';
+  const tools = orderedTools(widgets, appearance.toolOrder).filter(({ id }) => !appearance.hiddenTools.includes(id));
+  const headers = widgets.filter(({ placement }) => placement === 'header');
+  const single = !tools.length && headers.length === 1 ? headers[0] : undefined;
+  const expanded = open && !single;
   const trigger = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
 
@@ -19,8 +40,8 @@ function Dock({ host, registry }: { host: HTMLElement; registry: ReturnType<type
   }, [host]);
 
   useEffect(() => {
-    host.toggleAttribute('data-open', open);
-    if (!open) return;
+    host.toggleAttribute('data-open', expanded);
+    if (!expanded) return;
     closeButton.current?.focus({ preventScroll: true });
     const outside = (event: PointerEvent) => {
       const path = event.composedPath();
@@ -33,12 +54,28 @@ function Dock({ host, registry }: { host: HTMLElement; registry: ReturnType<type
     };
     document.addEventListener('pointerdown', outside, true);
     return () => document.removeEventListener('pointerdown', outside, true);
-  }, [host, open]);
+  }, [host, expanded]);
 
   function close() {
     host.setAttribute('data-dismissed', '');
     setOpen(false);
     trigger.current?.focus({ preventScroll: true });
+  }
+
+  if (single) {
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        className="fm-tools-trigger"
+        aria-label={chinese && single.zh ? single.zh : single.label}
+        title={chinese && single.zh ? single.zh : single.label}
+        onClick={single.open}
+      >
+        {single.icon}
+      </Button>
+    );
   }
 
   return (
@@ -48,11 +85,11 @@ function Dock({ host, registry }: { host: HTMLElement; registry: ReturnType<type
         type="button"
         variant="outline"
         size="icon"
-        className="fm-tools-trigger size-10 rounded-l-full rounded-r-none"
-        aria-label="Frametica tools"
+        className="fm-tools-trigger size-10"
+        aria-label={title}
         aria-expanded={open}
         aria-controls="fm-tool-panel"
-        title="Frametica tools"
+        title={title}
         onBlur={() => {
           if (!host.matches(':hover')) host.removeAttribute('data-dismissed');
         }}
@@ -73,62 +110,59 @@ function Dock({ host, registry }: { host: HTMLElement; registry: ReturnType<type
             close();
           }
         }}
-        className="absolute top-1/2 right-12 flex max-h-[80dvh] w-[min(252px,calc(100vw-64px))] -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-border bg-background text-sm shadow-surface"
+        className="absolute top-1/2 flex max-h-[80dvh] w-[min(256px,calc(100vw-64px))] -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-border bg-background text-sm shadow-surface"
       >
-        <header className="flex shrink-0 items-center gap-1.5 border-b border-border px-3 py-2.5">
-          <span className="grid size-8 place-items-center rounded-lg bg-accent text-accent-foreground">
-            <Box size={16} aria-hidden="true" />
-          </span>
-          <h2 id="fm-tools-title" className="ml-1 flex-1 text-sm font-semibold">
-            Frametica tools
+        <header className="flex shrink-0 items-center gap-1 border-b border-border py-2 pr-2 pl-4">
+          <h2 id="fm-tools-title" className="flex-1 text-sm font-semibold tracking-tight">
+            {title}
           </h2>
-          {widgets
-            .filter(({ placement }) => placement === 'header')
-            .map(({ id, label, icon, open: action }) => (
-              <Button
-                key={id}
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="size-8"
-                onClick={action}
-                aria-label={label}
-                title={label}
-              >
-                {icon}
-              </Button>
-            ))}
+          {headers.map(({ id, label, zh, icon, open: action }) => (
+            <Button
+              key={id}
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-8"
+              onClick={action}
+              aria-label={chinese && zh ? zh : label}
+            >
+              {icon}
+            </Button>
+          ))}
           <Button
             ref={closeButton}
             type="button"
             variant="ghost"
             size="icon"
             className="size-8"
-            aria-label="Close Frametica tools"
+            aria-label={chinese ? '关闭 Frametica 工具' : 'Close Frametica tools'}
             onClick={close}
           >
             <X size={16} aria-hidden="true" />
           </Button>
         </header>
-        <div className="grid gap-1.5 overflow-auto p-2">
-          {widgets
-            .filter(({ placement }) => !placement)
-            .map(({ id, label, icon, open: action }) => (
-              <Button
-                key={id}
-                type="button"
-                variant="ghost"
-                className="h-10 w-full justify-start px-2.5"
-                onClick={() => {
-                  close();
-                  action();
-                }}
-              >
-                {icon}
-                <span className="flex-1 text-left">{label}</span>
-                <ChevronLeft size={14} className="text-muted-foreground" aria-hidden="true" />
-              </Button>
-            ))}
+        <div className="grid gap-0.5 overflow-auto p-1.5">
+          {tools.length === 0 && (
+            <p className="p-3 text-xs text-muted-foreground">{chinese ? '暂无可用工具' : 'No tools to display'}</p>
+          )}
+          {tools.map(({ id, label, zh, icon, open: action }) => (
+            <Button
+              key={id}
+              type="button"
+              variant="ghost"
+              className="fm-tool-action w-full justify-start gap-3 px-2.5"
+              onClick={() => {
+                close();
+                action();
+              }}
+            >
+              {icon}
+              <span className="min-w-0 flex-1 text-left wrap-anywhere whitespace-normal">
+                {chinese && zh ? zh : label}
+              </span>
+              <ChevronRight size={14} className="text-muted-foreground" aria-hidden="true" />
+            </Button>
+          ))}
         </div>
       </section>
     </>
@@ -137,33 +171,50 @@ function Dock({ host, registry }: { host: HTMLElement; registry: ReturnType<type
 
 export const floatingTools = definePlugin({
   id: 'floating-tools',
-  requires: [players, playerView],
+  requires: [players, playerView, preferences, scriptInfo],
   provides: [toolsPanel],
   activate(ctx) {
     const service = ctx.get(players);
     const view = ctx.get(playerView);
+    const settings = ctx.get(preferences);
+    const site = ctx.get(scriptInfo).site;
     const registry = createToolsRegistry();
     ctx.provide(toolsPanel, registry);
-    let surface: ReturnType<typeof createUiSurface> | undefined;
+    let mount: { surface: ReturnType<typeof createUiSurface>; host: HTMLElement; pageOnly: boolean } | undefined;
 
     function remove() {
-      surface?.dispose();
-      surface = undefined;
+      mount?.surface.dispose();
+      mount = undefined;
     }
     function refresh() {
-      if (!service.current() || view.mode() !== 'normal') {
+      const { dockSide } = settings.get().appearance;
+      const pageOnly = !service.current();
+      const pageTools = site === 'bilibili' && registry.get().some((widget) => widget.scope === 'page');
+      if (
+        dockSide === 'hidden' ||
+        view.mode() !== 'normal' ||
+        (!pageTools && (pageOnly || !registry.get().some(({ placement }) => !placement)))
+      ) {
         remove();
         return;
       }
-      if (surface) return;
+      if (mount?.pageOnly === pageOnly) {
+        if (mount.host.dataset.side !== dockSide) mount.host.dataset.side = dockSide;
+        return;
+      }
+      remove();
       const host = document.createElement('div');
       host.dataset.frameticaTools = '';
+      host.dataset.side = dockSide;
       document.body.append(host);
-      surface = createUiSurface(host);
-      surface.render(<Dock host={host} registry={registry} />);
+      const surface = createUiSurface(host);
+      mount = { surface, host, pageOnly };
+      surface.render(<Dock host={host} registry={registry} settings={settings} pageOnly={pageOnly} />);
     }
     ctx.onDispose(service.watch(refresh));
     ctx.onDispose(view.watch(refresh));
+    ctx.onDispose(registry.watch(refresh));
+    ctx.onDispose(settings.watch(refresh));
     ctx.onDispose(remove);
     refresh();
   },
