@@ -13,15 +13,18 @@ export function Button({
   className = '',
   variant = 'default',
   size = 'default',
+  tooltip = true,
   title,
   ...props
 }: Primitive.Props & {
   className?: string;
   variant?: keyof typeof variants;
   size?: 'default' | 'sm' | 'icon' | 'icon-sm';
+  tooltip?: boolean;
 }) {
   const padding = { default: 'h-9 px-3.5', sm: 'h-8 px-2.5 text-xs', icon: 'size-9', 'icon-sm': 'size-8' }[size];
-  const hint = !props.disabled && (size === 'icon' || size === 'icon-sm') ? title || props['aria-label'] : undefined;
+  const hint =
+    tooltip && !props.disabled && (size === 'icon' || size === 'icon-sm') ? title || props['aria-label'] : undefined;
   const button = (
     <Primitive
       data-slot="button"

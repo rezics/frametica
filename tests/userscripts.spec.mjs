@@ -220,7 +220,7 @@ test('the gallery keeps newest screenshots first and supports seek, copy, remove
   await frames.first().hover({ position: { x: 12, y: 12 } });
   const copy = frames.first().getByRole('button', { name: 'Copy screenshot', exact: true });
   await copy.hover();
-  await expect(page.getByRole('tooltip')).toHaveText('Copy screenshot');
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
   await copy.click();
   await expect.poll(() => page.evaluate(() => window.copiedScreenshotSize ?? 0)).toBeGreaterThan(0);
   await panel.getByRole('button', { name: 'Collapse screenshots' }).click();
@@ -305,6 +305,8 @@ test('YouTube keeps native speeds by default and prepends capture in the right c
   const capture = group.getByRole('button', { name: 'Capture video frame' });
   await expect(group.locator(':scope > :first-child')).toHaveAttribute('aria-label', 'Capture video frame');
   await expect(capture).toHaveClass(/\bytp-button\b/);
+  await capture.hover();
+  await expect(page.locator('#movie_player .frametica-player-tooltip')).toHaveText('Capture video frame');
   await expect(page.locator('[data-frametica-toolbar]')).toHaveCount(0);
   await expect(page.locator('.ytp-left-controls button')).toHaveCount(1);
   await page.getByRole('button', { name: 'YouTube settings' }).click();
@@ -480,7 +482,29 @@ test('subtitle tools follow playback in both directions and export its fetched t
   const tools = page.locator('[data-frametica-transcript-tools]');
   const select = tools.getByRole('combobox', { name: 'Subtitle language' });
   await expect(select).toHaveText('Spanish');
-  await expect(tools.getByRole('list', { name: 'Selected subtitle track' })).toContainText('Hola');
+  const actionHeights = await tools
+    .locator('.fm-transcript-actions > button')
+    .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().height));
+  expect(actionHeights).toEqual([32, 32, 32, 32]);
+  const alternate = tools.getByRole('list', { name: 'Selected subtitle track' });
+  const transcript = page.locator('#native-transcript-panel');
+  await tools.locator('summary').click();
+  await expect(alternate).toContainText('Hola');
+  await select.click();
+  await expect(page.getByRole('option', { name: 'Current selection' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  const search = transcript.getByRole('textbox', { name: 'Search transcript' });
+  await search.fill('Third line');
+  await expect(transcript.getByText('Third line.', { exact: true })).toBeVisible();
+  await expect(transcript.getByText('First & second.', { exact: true })).toBeHidden();
+  await expect(alternate).toBeHidden();
+  await search.fill('');
+  await expect(alternate).toBeVisible();
+  await page.locator('video').evaluate((video) => {
+    Object.defineProperty(video, 'currentTime', { value: 1.5 });
+    video.dispatchEvent(new Event('timeupdate'));
+  });
+  await expect(alternate.getByRole('button', { name: /Hola/ })).toHaveAttribute('aria-current', 'true');
   await tools.getByRole('button', { name: 'Copy text' }).click();
   expect(await page.evaluate(() => window.copiedCaption)).toBe('Hola');
   const format = tools.getByRole('combobox', { name: 'Subtitle download format' });
@@ -493,14 +517,16 @@ test('subtitle tools follow playback in both directions and export its fetched t
   await select.click();
   await page.getByRole('option', { name: 'German', exact: true }).click();
   await expect(select).toHaveText('German');
-  await expect(tools.getByRole('list', { name: 'Selected subtitle track' })).toContainText('Guten Tag');
+  await tools.locator('summary').click();
+  await expect(alternate).toContainText('Guten Tag');
   expect(await page.evaluate(() => window.playbackLanguage)).toBe('de');
   expect(await page.evaluate(() => window.loadedByPlayer.de)).toContain('<s>Guten Tag</s>');
   await page.evaluate(() =>
     document.getElementById('movie_player').setOption('captions', 'track', { languageCode: 'en' }),
   );
   await expect(select).toHaveText('English');
-  await expect(tools.getByRole('list', { name: 'Selected subtitle track' })).toContainText('Hello');
+  await tools.locator('summary').click();
+  await expect(alternate).toContainText('Hello');
   await format.click();
   await page.getByRole('option', { name: 'Plain text (.txt)' }).click();
   const [txt] = await Promise.all([page.waitForEvent('download'), save.click()]);
@@ -513,7 +539,7 @@ test('subtitle tools follow playback in both directions and export its fetched t
   await expect(save).toBeDisabled();
   expect(await page.evaluate(() => window.playbackLanguage)).toBe('fr');
   await expect(select).toHaveText('French');
-  await expect(page.getByText('First & second.', { exact: true })).toBeHidden();
+  await expect(transcript.getByText('First & second.', { exact: true })).toBeVisible();
 });
 
 test('closing the dock with X or the launcher immediately tucks the box back in', async ({ page }) => {
@@ -677,8 +703,8 @@ test('settings and the box launcher share a theme, and Escape restores the setti
   await dialog.getByRole('button', { name: 'Display', exact: true }).click();
   await expect(dialog.getByRole('switch', { name: 'Web fullscreen' })).toBeVisible();
   await page.evaluate(() => document.documentElement.setAttribute('dark', ''));
-  await expect(dialog).toHaveCSS('background-color', 'rgb(24, 27, 35)');
-  await expect(dock).toHaveCSS('background-color', 'rgb(24, 27, 35)');
+  await expect(dialog).toHaveCSS('background-color', 'rgb(15, 15, 15)');
+  await expect(dock).toHaveCSS('background-color', 'rgb(15, 15, 15)');
   await page.setViewportSize({ width: 420, height: 720 });
   const rect = await dialog.boundingBox();
   expect(rect.width).toBeLessThanOrEqual(400);

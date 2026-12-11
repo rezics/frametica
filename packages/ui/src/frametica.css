@@ -29,22 +29,22 @@
   --color-primary-foreground: var(--fm-primary-foreground);
   --color-destructive: var(--fm-destructive);
   --color-ring: var(--fm-focus);
-  --shadow-surface: 0 16px 48px -10px #10213e40, 0 2px 8px #10213e14;
+  --shadow-surface: 0 16px 48px -10px #0004, 0 2px 8px #0001;
 }
 
 :host {
   --fm-background: #fff;
-  --fm-foreground: #181e2e;
-  --fm-muted: #f4f5f8;
-  --fm-muted-foreground: #505a6f;
-  --fm-border: #e1e5ee;
-  --fm-input: #c7cfdd;
-  --fm-accent: #e9eeff;
-  --fm-accent-foreground: #2445b4;
-  --fm-primary: #3659d9;
+  --fm-foreground: #0f0f0f;
+  --fm-muted: #f2f2f2;
+  --fm-muted-foreground: #606060;
+  --fm-border: #e5e5e5;
+  --fm-input: #ccc;
+  --fm-accent: #e5e5e5;
+  --fm-accent-foreground: #0f0f0f;
+  --fm-primary: #0f0f0f;
   --fm-primary-foreground: #fff;
   --fm-destructive: #a62638;
-  --fm-focus: #496be9;
+  --fm-focus: #606060;
   color-scheme: light;
   font:
     400 14px/1.45 system-ui,
@@ -53,19 +53,50 @@
 }
 
 :host([data-theme='dark']) {
-  --fm-background: #181b23;
-  --fm-foreground: #f2f4f9;
-  --fm-muted: #222632;
-  --fm-muted-foreground: #acb5c9;
-  --fm-border: #363c4b;
-  --fm-input: #4a546a;
-  --fm-accent: #29365d;
-  --fm-accent-foreground: #ccd6ff;
-  --fm-primary: #b5c4ff;
-  --fm-primary-foreground: #18295e;
+  --fm-background: #0f0f0f;
+  --fm-foreground: #f1f1f1;
+  --fm-muted: #272727;
+  --fm-muted-foreground: #aaa;
+  --fm-border: #303030;
+  --fm-input: #535353;
+  --fm-accent: #3d3d3d;
+  --fm-accent-foreground: #f1f1f1;
+  --fm-primary: #f1f1f1;
+  --fm-primary-foreground: #0f0f0f;
   --fm-destructive: #ffb2bc;
-  --fm-focus: #a3b7ff;
+  --fm-focus: #aaa;
   color-scheme: dark;
+}
+
+:host([data-frametica-transcript-tools]) {
+  --fm-background: var(--yt-spec-base-background, light-dark(#fff, #0f0f0f));
+  --fm-foreground: var(--yt-spec-text-primary, light-dark(#0f0f0f, #f1f1f1));
+  --fm-muted-foreground: var(--yt-spec-text-secondary, light-dark(#606060, #aaa));
+  --fm-muted: var(--yt-spec-badge-chip-background, light-dark(#f2f2f2, #272727));
+  --fm-border: var(--yt-spec-10-percent-layer, light-dark(#e5e5e5, #303030));
+  font-family: inherit;
+}
+
+.fm-transcript-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32px 32px;
+  gap: 6px;
+}
+
+.fm-transcript-actions[data-language] {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 32px 32px;
+}
+
+.fm-transcript-actions > button {
+  height: 32px;
+  min-width: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fm-muted);
+}
+
+.fm-transcript-actions > button:hover:enabled {
+  background: var(--fm-accent);
 }
 
 :host [hidden] {

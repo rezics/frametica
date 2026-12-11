@@ -9,6 +9,8 @@ export function Select<T extends string>({
   value,
   onChange,
   disabled,
+  compact = false,
+  placeholder,
   portal,
   chevron,
   check,
@@ -16,9 +18,11 @@ export function Select<T extends string>({
   items: readonly { label: string; value: T }[];
   id: string;
   labelId: string;
-  value: T;
+  value: T | null;
   onChange: (value: T) => void;
   disabled?: boolean;
+  compact?: boolean;
+  placeholder?: string;
   portal: HTMLElement;
   chevron: ReactNode;
   check: ReactNode;
@@ -36,10 +40,14 @@ export function Select<T extends string>({
         id={id}
         aria-labelledby={labelId}
         data-slot="select-trigger"
-        className="flex h-10 min-w-[160px] items-center justify-between gap-3 rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring data-disabled:opacity-50"
+        className={
+          compact
+            ? 'flex h-8 min-w-0 items-center justify-between gap-1.5 px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring data-disabled:opacity-50'
+            : 'flex h-10 min-w-[160px] items-center justify-between gap-3 rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring data-disabled:opacity-50'
+        }
       >
-        <Primitive.Value />
-        <Primitive.Icon className="text-muted-foreground">{chevron}</Primitive.Icon>
+        <Primitive.Value className={compact ? 'truncate' : undefined} placeholder={placeholder} />
+        <Primitive.Icon className="shrink-0 text-muted-foreground">{chevron}</Primitive.Icon>
       </Primitive.Trigger>
       <Primitive.Portal container={portal}>
         <Primitive.Positioner alignItemWithTrigger={false} sideOffset={6} className="z-[2147483102]">

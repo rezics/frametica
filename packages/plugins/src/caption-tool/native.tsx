@@ -1,5 +1,5 @@
 import { players } from '@frametica/contracts';
-import type { CaptionCue, CaptionFormat } from '@frametica/contracts';
+import type { CaptionCue, CaptionFormat, Player } from '@frametica/contracts';
 import { definePlugin } from '@frametica/core';
 import { Button } from '@frametica/ui/button';
 import { Select } from '@frametica/ui/select';
@@ -16,67 +16,67 @@ import { choosePlaybackTrack } from '../youtube-captions/playback-selection';
 import { captionsAreOff, currentTrack, loadTracks, reloadPlaybackTrack } from '../youtube-captions/tracks';
 import type { YouTubeCaptionTrack } from '../youtube-captions/tracks';
 import { youtubeControls } from '../youtube-toolbar-slots';
+import { PlaybackTranscript } from './playback';
 
 const formats = [
   { label: 'WebVTT (.vtt)', value: 'vtt' },
   { label: 'SubRip (.srt)', value: 'srt' },
   { label: 'Plain text (.txt)', value: 'txt' },
 ] as const;
-const currentSelection = { label: 'Current selection', value: 'current' };
 const chevron = <ChevronDown size={14} aria-hidden="true" />;
 const check = <Check size={14} aria-hidden="true" />;
-
-function nativeRows(panel: HTMLElement) {
-  const cueSelector = 'transcript-segment-view-model, ytd-transcript-segment-renderer';
-  const cues = [...panel.querySelectorAll<HTMLElement>(cueSelector)];
-  for (let group = cues[0]?.parentElement; group && group !== panel; group = group.parentElement) {
-    if (group.querySelector('[role="tab"], input, select')) break;
-    if (group.querySelectorAll(cueSelector).length === cues.length) return [group];
-  }
-  return cues;
-}
-
-function formatTime(milliseconds: number) {
-  const seconds = Math.floor(milliseconds / 1000);
-  const unit = (value: number) => String(value).padStart(2, '0');
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor(seconds / 60) % 60;
-  return hours ? `${hours}:${unit(minutes)}:${unit(seconds % 60)}` : `${minutes}:${unit(seconds % 60)}`;
-}
+const searchSelector =
+  'yt-search-input-view-model textarea, input[type="search"], input[role="searchbox"], #search-input input';
 
 function TranscriptTools({
   panel,
-  mediaId,
+  player,
   portal,
-  hideNative,
   stream,
   choose,
 }: {
   panel: HTMLElement;
-  mediaId: string;
+  player: Player;
   portal: HTMLElement;
-  hideNative: () => (() => void) | undefined;
   stream: ReturnType<typeof watchPlaybackCaptions>;
   choose: (track: YouTubeCaptionTrack, tracks: readonly YouTubeCaptionTrack[], signal: AbortSignal) => Promise<boolean>;
 }) {
-  const [native, setNative] = useState(() => readCues(panel));
+  const { mediaId } = player;
+  const [native, setNative] = useState<CaptionCue[]>([]);
+  const [nativeQuery, setNativeQuery] = useState<string>();
   const [tracks, setTracks] = useState<YouTubeCaptionTrack[]>([]);
-  const [language, setLanguage] = useState(currentSelection.value);
+  const [track, setTrack] = useState<YouTubeCaptionTrack>();
   const [switching, setSwitching] = useState(false);
   const [lateTrack, setLateTrack] = useState<string>();
   const request = useRef<AbortController>(null);
   const [format, setFormat] = useState<CaptionFormat>('vtt');
   const [status, setStatus] = useState('');
-  const track = tracks.find((item) => item.id === language);
   const alternate = useSyncExternalStore(stream.watch, () => (track ? stream.get(mediaId, track) : undefined));
   const cues: readonly CaptionCue[] = track ? (alternate ?? []) : native;
   const loading = !!track && !alternate;
   const delayed = loading && track.id === lateTrack;
 
   useEffect(() => {
-    const observer = new MutationObserver(() => setNative(readCues(panel)));
+    const controller = new AbortController();
+    const readSearch = () => panel.querySelector<HTMLInputElement | HTMLTextAreaElement>(searchSelector)?.value;
+    const update = () => {
+      const query = readSearch();
+      setNativeQuery(query);
+      if (!query?.trim()) {
+        const cues = readCues(panel);
+        if (cues.length) setNative(cues);
+      }
+    };
+    const observer = new MutationObserver(update);
     observer.observe(panel, { childList: true, subtree: true, characterData: true });
-    return () => observer.disconnect();
+    const searchChanged = () => setNativeQuery(readSearch());
+    panel.addEventListener('input', searchChanged, { capture: true, signal: controller.signal });
+    panel.addEventListener('click', searchChanged, { signal: controller.signal });
+    update();
+    return () => {
+      controller.abort();
+      observer.disconnect();
+    };
   }, [panel]);
 
   useEffect(() => {
@@ -87,7 +87,7 @@ function TranscriptTools({
         setTracks(items);
         const selected = !captionsAreOff() && currentTrack(items);
         if (selected) {
-          setLanguage(selected.id);
+          setTrack(selected);
           if (!stream.get(mediaId, selected)) reloadPlaybackTrack();
         }
       },
@@ -101,15 +101,15 @@ function TranscriptTools({
   useEffect(() => {
     const timer = window.setInterval(() => {
       if (request.current) return;
-      const actual = captionsAreOff() ? currentSelection.value : currentTrack(tracks)?.id;
-      if (actual && actual !== language) {
-        setLanguage(actual);
+      const actual = captionsAreOff() ? undefined : currentTrack(tracks);
+      if (actual?.id !== track?.id) {
+        setTrack(actual);
         setStatus('');
         setLateTrack(undefined);
       }
     }, 250);
     return () => window.clearInterval(timer);
-  }, [language, tracks]);
+  }, [track, tracks]);
 
   useEffect(() => {
     if (track && !alternate && !switching && lateTrack !== track.id) {
@@ -120,14 +120,11 @@ function TranscriptTools({
 
   useEffect(() => () => request.current?.abort(), []);
 
-  useEffect(() => {
-    if (track) return hideNative();
-  }, [hideNative, track, native]);
-
-  const languages = [...(track ? [] : [currentSelection]), ...tracks.map(({ id, label }) => ({ value: id, label }))];
+  const languages = tracks.map(({ id, label }) => ({ value: id, label }));
+  if (track && !tracks.some(({ id }) => id === track.id)) languages.push({ value: track.id, label: track.label });
   async function select(value: string) {
     const next = tracks.find((item) => item.id === value);
-    if (!next || language === value || request.current) return;
+    if (!next || track?.id === value || request.current) return;
     const abort = new AbortController();
     request.current = abort;
     setSwitching(true);
@@ -136,7 +133,7 @@ function TranscriptTools({
     try {
       const confirmed = await choose(next, tracks, abort.signal);
       if (abort.signal.aborted) return;
-      if (confirmed) setLanguage(value);
+      if (confirmed) setTrack(next);
       else setStatus('YouTube did not switch tracks. Try its Subtitles/CC menu.');
     } catch {
       if (!abort.signal.aborted) setStatus('Could not switch the playback subtitles.');
@@ -145,20 +142,9 @@ function TranscriptTools({
       if (!abort.signal.aborted) setSwitching(false);
     }
   }
-  function availableCues() {
-    const search = panel.querySelector<HTMLInputElement>(
-      'input[type="search"], input[role="searchbox"], #search-input input',
-    );
-    if (!track && search?.value.trim()) throw new Error('Clear the YouTube transcript search to export all subtitles.');
-    return cues;
-  }
   async function copy() {
     try {
-      await navigator.clipboard.writeText(
-        availableCues()
-          .map(({ text }) => text)
-          .join('\n'),
-      );
+      await navigator.clipboard.writeText(cues.map(({ text }) => text).join('\n'));
       setStatus('Transcript copied.');
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Could not copy the transcript.');
@@ -166,7 +152,7 @@ function TranscriptTools({
   }
   function save() {
     try {
-      const { blob, filename } = captionFile(availableCues(), mediaId, format, track?.language);
+      const { blob, filename } = captionFile(cues, mediaId, format, track?.language);
       downloadBlob(blob, filename);
       setStatus(`Downloaded ${format.toUpperCase()}.`);
     } catch (error) {
@@ -174,13 +160,9 @@ function TranscriptTools({
     }
   }
   return (
-    <div className="min-w-0 border-b border-border bg-background px-3 py-2.5 text-xs">
-      <div className="mb-2 flex items-center gap-1.5 font-semibold">
-        <Captions size={14} aria-hidden="true" />
-        Subtitle tools
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {languages.length > 1 && (
+    <div className="min-w-0 px-3 pt-1 pb-2 text-xs">
+      <div className="fm-transcript-actions" data-language={languages.length ? '' : undefined}>
+        {!!languages.length && (
           <>
             <span className="sr-only" id="fm-transcript-language-label">
               Subtitle language
@@ -190,7 +172,9 @@ function TranscriptTools({
               labelId="fm-transcript-language-label"
               items={languages}
               portal={portal}
-              value={language}
+              value={track?.id ?? null}
+              placeholder="Subtitle language"
+              compact
               onChange={(value) => {
                 void select(value);
               }}
@@ -209,31 +193,32 @@ function TranscriptTools({
           items={formats}
           portal={portal}
           value={format}
+          compact
           onChange={setFormat}
           chevron={chevron}
           check={check}
         />
         <Button
           type="button"
-          size="sm"
+          size="icon-sm"
           variant="outline"
+          aria-label="Copy text"
           disabled={switching || loading || !cues.length}
           onClick={() => {
             void copy();
           }}
         >
-          <Copy size={14} aria-hidden="true" />
-          Copy text
+          <Copy size={17} aria-hidden="true" />
         </Button>
         <Button
           type="button"
-          size="sm"
+          size="icon-sm"
           variant="outline"
+          aria-label="Download subtitles"
           disabled={switching || loading || !cues.length}
           onClick={save}
         >
-          <Download size={14} aria-hidden="true" />
-          Download subtitles
+          <Download size={17} aria-hidden="true" />
         </Button>
       </div>
       <p role="status" className="mt-1 text-muted-foreground empty:sr-only">
@@ -259,20 +244,7 @@ function TranscriptTools({
           Reload playback subtitles
         </Button>
       )}
-      {alternate && (
-        <ol
-          data-frametica-transcript-alternate
-          aria-label="Selected subtitle track"
-          className="mt-2 max-h-[min(45dvh,360px)] space-y-1 overflow-auto"
-        >
-          {alternate.map(({ startMs, text }, index) => (
-            <li key={`${startMs}-${index}`} className="grid grid-cols-[auto_1fr] gap-2 rounded-md bg-muted px-2.5 py-2">
-              <time className="min-w-8 font-mono text-muted-foreground">{formatTime(startMs)}</time>
-              <span>{text}</span>
-            </li>
-          ))}
-        </ol>
-      )}
+      {!!track && <PlaybackTranscript key={track.id} player={player} cues={alternate} nativeQuery={nativeQuery} />}
     </div>
   );
 }
@@ -285,13 +257,12 @@ export const captionTool = definePlugin({
     const transcript = ctx.get(youtubeTranscript);
     const controls = ctx.get(youtubeControls);
     const stream = watchPlaybackCaptions(() => service.current()?.mediaId, ctx.signal);
-    let mounted: { panel: HTMLElement; mediaId: string; host: HTMLElement; dispose: () => void } | undefined;
+    let mounted:
+      | { panel: HTMLElement; playerId: string; mediaId: string; host: HTMLElement; dispose: () => void }
+      | undefined;
     let pending: AbortController | undefined;
     let toast: ReturnType<typeof createUiSurface> | undefined;
     let timer = 0;
-    const styles = document.createElement('style');
-    styles.textContent = '[data-frametica-native-cues-hidden] { display: none !important; }';
-    document.head.append(styles);
 
     function detach() {
       mounted?.dispose();
@@ -300,7 +271,13 @@ export const captionTool = definePlugin({
     function refresh() {
       const player = service.current();
       const panel = player && transcript.current(player);
-      if (mounted?.panel === panel && mounted?.mediaId === player?.mediaId && mounted?.host.isConnected) return;
+      if (
+        mounted?.panel === panel &&
+        mounted?.mediaId === player?.mediaId &&
+        mounted?.playerId === player?.id &&
+        mounted?.host.isConnected
+      )
+        return;
       detach();
       if (!player || !panel) return;
       const body = panel.querySelector<HTMLElement>(':scope > #content') ?? undefined;
@@ -310,20 +287,12 @@ export const captionTool = definePlugin({
       if (body) body.before(host);
       else panel.prepend(host);
       const ui = createUiSurface(host);
-      mounted = { panel, mediaId: player.mediaId, host, dispose: () => ui.dispose() };
-      const hideNative = () => {
-        const rows = nativeRows(panel);
-        for (const row of rows) row.setAttribute('data-frametica-native-cues-hidden', '');
-        return () => {
-          for (const row of rows) row.removeAttribute('data-frametica-native-cues-hidden');
-        };
-      };
+      mounted = { panel, playerId: player.id, mediaId: player.mediaId, host, dispose: () => ui.dispose() };
       ui.render(
         <TranscriptTools
           panel={panel}
-          mediaId={player.mediaId}
+          player={player}
           portal={ui.portal}
-          hideNative={hideNative}
           stream={stream}
           choose={(track, tracks, signal) =>
             service.current()?.mediaId === player.mediaId
@@ -374,7 +343,6 @@ export const captionTool = definePlugin({
       detach();
       window.clearTimeout(timer);
       toast?.dispose();
-      styles.remove();
     });
     ctx.onDispose(
       ctx.get(toolsPanel).add({

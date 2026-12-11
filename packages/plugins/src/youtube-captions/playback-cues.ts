@@ -3,7 +3,7 @@ import { notifications } from '@frametica/core';
 import { youtubePageWindow } from '../shared/youtube-page';
 import type { YouTubeCaptionTrack } from './tracks';
 
-type CaptionRequest = { video: string; language: string; kind: string };
+type CaptionRequest = { video: string; language: string; sourceLanguage?: string; kind: string };
 
 function requestFor(value: string | URL | Request, currentVideo: () => string | undefined): CaptionRequest | undefined {
   try {
@@ -12,16 +12,23 @@ function requestFor(value: string | URL | Request, currentVideo: () => string | 
     const url = new URL(path, location.href);
     if (url.origin !== location.origin || url.pathname !== '/api/timedtext') return undefined;
     const video = url.searchParams.get('v');
-    const language = url.searchParams.get('tlang') || url.searchParams.get('lang');
+    const source = url.searchParams.get('lang');
+    const translation = url.searchParams.get('tlang');
+    const language = translation || source;
     if (!video || video !== currentVideo() || !language) return undefined;
-    return { video, language, kind: url.searchParams.get('kind') ?? '' };
+    return {
+      video,
+      language,
+      sourceLanguage: (translation && source) || undefined,
+      kind: url.searchParams.get('kind') ?? '',
+    };
   } catch {
     return undefined;
   }
 }
 
-function key({ language, kind }: { language: string; kind: string }) {
-  return `${language}\n${kind}`;
+function key({ language, sourceLanguage, kind }: Omit<CaptionRequest, 'video'>) {
+  return `${language}\n${sourceLanguage ?? ''}\n${kind}`;
 }
 
 function record(value: unknown): Record<string, unknown> {

@@ -2,6 +2,7 @@ import { players, playerView, toggleWebFullscreen } from '@frametica/contracts';
 import { definePlugin } from '@frametica/core';
 import { element, observeDocument, onNextFrame } from '../shared/dom';
 import { icon } from '../shared/icons';
+import { playerTooltip } from '../shared/youtube-player-tooltip';
 import { youtubeControls } from '../youtube-toolbar-slots';
 
 export const youtubeWebFullscreenButton = definePlugin({
@@ -14,16 +15,8 @@ export const youtubeWebFullscreenButton = definePlugin({
     const toggle = ctx.get(toggleWebFullscreen);
     const button = element('button');
     button.type = 'button';
-    button.className = 'ytp-button frametica-web-fullscreen';
-    const style = element(
-      'style',
-      `
-      #movie_player .frametica-web-fullscreen { display: inline-grid; place-items: center; flex-shrink: 0; color: #fff; }
-      #movie_player .frametica-web-fullscreen svg { display: block; width: 24px; height: 24px; }
-      #movie_player .frametica-web-fullscreen svg * { fill: none; }
-    `,
-    );
-    document.head.append(style);
+    button.className = 'ytp-button frametica-player-button frametica-web-fullscreen';
+    const hideTooltip = playerTooltip(button, ctx.signal);
     let lastActive: boolean | undefined;
 
     function mount() {
@@ -31,6 +24,7 @@ export const youtubeWebFullscreenButton = definePlugin({
       const anchor = player && slots.fullscreenAnchor(player);
       const mode = view.mode();
       if (!anchor || mode === 'fullscreen') {
+        hideTooltip();
         button.remove();
         return;
       }
@@ -40,8 +34,7 @@ export const youtubeWebFullscreenButton = definePlugin({
         const label = active ? 'Exit web fullscreen' : 'Web fullscreen';
         button.setAttribute('aria-label', label);
         button.setAttribute('aria-pressed', String(active));
-        button.dataset.tooltipTitle = button.title = label;
-        button.replaceChildren(icon(active ? 'minimize' : 'maximize', 24));
+        button.replaceChildren(icon(active ? 'minimize' : 'maximize', 30));
       }
       if (button.parentElement !== anchor.parentElement || button.nextElementSibling !== anchor) anchor.before(button);
     }
@@ -58,10 +51,7 @@ export const youtubeWebFullscreenButton = definePlugin({
     observeDocument(schedule, ctx.signal);
     ctx.onDispose(service.watch(schedule));
     ctx.onDispose(view.watch(schedule));
-    ctx.onDispose(() => {
-      button.remove();
-      style.remove();
-    });
+    ctx.onDispose(() => button.remove());
     schedule();
   },
 });

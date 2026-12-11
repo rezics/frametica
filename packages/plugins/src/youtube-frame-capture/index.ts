@@ -2,6 +2,7 @@ import { frameGallery, players } from '@frametica/contracts';
 import { definePlugin } from '@frametica/core';
 import { element, observeDocument, onNextFrame } from '../shared/dom';
 import { icon } from '../shared/icons';
+import { playerTooltip } from '../shared/youtube-player-tooltip';
 import { youtubeControls } from '../youtube-toolbar-slots';
 
 export const youtubeFrameCapture = definePlugin({
@@ -13,21 +14,17 @@ export const youtubeFrameCapture = definePlugin({
     const slots = ctx.get(youtubeControls);
     const button = element('button');
     button.type = 'button';
-    button.className = 'ytp-button frametica-capture';
+    button.className = 'ytp-button frametica-player-button';
     button.dataset.frameticaCapture = '';
     button.setAttribute('aria-label', 'Capture video frame');
-    button.dataset.tooltipTitle = button.title = 'Capture video frame';
-    button.append(icon('camera', 24));
+    button.append(icon('camera', 30));
+    const hideTooltip = playerTooltip(button, ctx.signal);
     const notice = element('span');
     notice.className = 'frametica-capture-feedback';
     notice.setAttribute('role', 'status');
     const style = element(
       'style',
       `
-      #movie_player .frametica-capture { display: inline-grid; place-items: center; flex-shrink: 0; color: #fff; }
-      #movie_player .frametica-capture:disabled { opacity: .5; cursor: default; }
-      #movie_player .frametica-capture svg { display: block; width: 24px; height: 24px; }
-      #movie_player .frametica-capture svg * { fill: none; }
       #movie_player .frametica-capture-feedback:not(:empty) { position: absolute; right: 16px; bottom: 64px;
         z-index: 75; padding: 8px 12px; border-radius: 8px; color: white; background: #202124; font-size: 13px; }
     `,
@@ -40,6 +37,7 @@ export const youtubeFrameCapture = definePlugin({
       const player = service.current();
       const group = player && slots.captureGroup(player);
       if (!group || !player) {
+        hideTooltip();
         button.remove();
         notice.remove();
         return;
@@ -47,7 +45,10 @@ export const youtubeFrameCapture = definePlugin({
       for (const old of group.querySelectorAll(':scope > [data-frametica-capture]')) {
         if (old !== button) old.remove();
       }
-      if (group.firstElementChild !== button) group.prepend(button);
+      if (group.firstElementChild !== button) {
+        hideTooltip();
+        group.prepend(button);
+      }
       if (notice.parentElement !== player.root) player.root.append(notice);
       button.disabled = pending || !player.canCapture;
     }

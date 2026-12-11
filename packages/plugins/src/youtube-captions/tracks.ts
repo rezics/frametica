@@ -15,6 +15,7 @@ export interface YouTubeCaptionTrack {
   id: string;
   label: string;
   language: string;
+  sourceLanguage?: string;
   vssId?: string;
   kind: string;
 }
@@ -61,16 +62,23 @@ function tracksFrom(data: PlayerData | undefined, mediaId: string): YouTubeCapti
 export function currentTrack(tracks: readonly YouTubeCaptionTrack[]) {
   try {
     const track = record(nativePlayer()?.getOption?.('captions', 'track'));
-    const translation = text(record(track.translationLanguage).languageCode);
-    if (translation) return tracks.find((item) => item.language === translation);
-    const vss = text(track.vssId || track.id);
+    const translation = record(track.translationLanguage);
+    const targetLanguage = text(translation.languageCode);
+    const vss = text(track.vssId || track.vss_id || track.id);
     const language = text(track.languageCode);
     const sameLanguage = tracks.filter((item) => item.language === language);
-    return (
+    const base =
       tracks.find((item) => vss && item.vssId === vss) ??
       sameLanguage.find((item) => item.kind === text(track.kind)) ??
-      sameLanguage[0]
-    );
+      sameLanguage[0];
+    if (!targetLanguage || !language) return base;
+    return {
+      id: `translated-${base?.id ?? (vss || language)}-${targetLanguage}`,
+      label: text(translation.languageName || translation.displayName) || targetLanguage,
+      language: targetLanguage,
+      sourceLanguage: language,
+      kind: base?.kind ?? text(track.kind),
+    };
   } catch {
     return undefined;
   }

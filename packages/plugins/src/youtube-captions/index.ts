@@ -87,7 +87,11 @@ function currentPanel(player: Player) {
     const tab = panel.querySelector(transcriptTab);
     if (tab) return tab.getAttribute('aria-selected') === 'true';
     // Combined panels may omit target-id. Their rendered transcript cues identify them across locales.
-    return Boolean(panel.querySelector(`${cueSelector}, ytd-transcript-search-panel-renderer`));
+    return (
+      Boolean(panel.querySelector(`${cueSelector}, ytd-transcript-search-panel-renderer`)) ||
+      (panel.hasAttribute('is-sync-scroll-panel') &&
+        Boolean(panel.querySelector('yt-search-input-view-model textarea')))
+    );
   });
 }
 

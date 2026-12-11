@@ -85,7 +85,7 @@ export const frameGalleryView = definePlugin({
       if (collapsedThrough >= latest.id) {
         return (
           <Button type="button" variant="outline" onClick={() => setCollapsedThrough(0)} aria-label="Show screenshots">
-            <Camera size={17} aria-hidden="true" />
+            <Camera size={19} aria-hidden="true" />
             {frames.length}
           </Button>
         );
@@ -102,10 +102,10 @@ export const frameGalleryView = definePlugin({
               size="icon-sm"
               variant="overlay"
               aria-label="Collapse screenshots"
-              title="Collapse screenshots"
+              tooltip={false}
               onClick={() => setCollapsedThrough(latest.id)}
             >
-              <X size={17} aria-hidden="true" />
+              <X size={19} aria-hidden="true" />
             </Button>
           </header>
           <ol className="min-h-0 space-y-1.5 overflow-auto overscroll-contain">
@@ -118,7 +118,6 @@ export const frameGalleryView = definePlugin({
                     size="sm"
                     variant="overlay"
                     className="fm-frame-action absolute bottom-1.5 left-1.5 h-6 px-2 group-focus-within/frame:pointer-events-auto group-hover/frame:pointer-events-auto"
-                    title={gallery.canJump(frame) ? 'Jump to this frame' : 'This video is no longer active'}
                     disabled={!gallery.canJump(frame)}
                     onClick={() => gallery.jump(frame)}
                     aria-label={`Jump to ${timeLabel(frame.time)}`}
@@ -135,32 +134,32 @@ export const frameGalleryView = definePlugin({
                       size="icon-sm"
                       variant="overlay"
                       aria-label="Save screenshot"
-                      title="Save screenshot"
+                      tooltip={false}
                       onClick={() => downloadBlob(frame.blob, frame.filename)}
                     >
-                      <Download size={16} aria-hidden="true" />
+                      <Download size={19} aria-hidden="true" />
                     </Button>
                     <Button
                       type="button"
                       size="icon-sm"
                       variant="overlay"
                       aria-label="Copy screenshot"
-                      title="Copy screenshot"
+                      tooltip={false}
                       onClick={() => {
                         void copy(frame);
                       }}
                     >
-                      <Copy size={16} aria-hidden="true" />
+                      <Copy size={19} aria-hidden="true" />
                     </Button>
                     <Button
                       type="button"
                       size="icon-sm"
                       variant="overlay"
                       aria-label="Remove screenshot"
-                      title="Remove screenshot"
+                      tooltip={false}
                       onClick={() => gallery.remove(frame.id)}
                     >
-                      <Trash2 size={16} aria-hidden="true" />
+                      <Trash2 size={19} aria-hidden="true" />
                     </Button>
                   </div>
                 </div>

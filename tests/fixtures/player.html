@@ -102,6 +102,9 @@
       <div id="visibility-button"><button type="button" id="close-transcript">Close native transcript</button></div>
       <div role="tab" aria-label="Transcript" aria-selected="true">Transcript</div>
       <div id="content">
+        <yt-search-input-view-model>
+          <textarea aria-label="Search transcript" rows="1"></textarea>
+        </yt-search-input-view-model>
         <transcript-segment-view-model
           ><div class="ytwTranscriptSegmentViewModelTimestamp">0:12</div>
           <span role="text">First &amp; second.</span></transcript-segment-view-model
@@ -158,6 +161,12 @@
       const panel = document.getElementById('native-transcript-panel');
       panel.hidden = false;
       panel.setAttribute('visibility', 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED');
+    });
+    document.querySelector('yt-search-input-view-model textarea').addEventListener('input', (event) => {
+      const query = event.currentTarget.value.trim().toLowerCase();
+      for (const row of document.querySelectorAll('transcript-segment-view-model')) {
+        row.hidden = !row.textContent.toLowerCase().includes(query);
+      }
     });
     document.querySelector('#close-transcript').addEventListener('click', () => {
       const panel = document.getElementById('native-transcript-panel');
