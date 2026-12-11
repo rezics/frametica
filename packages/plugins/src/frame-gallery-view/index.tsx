@@ -1,4 +1,4 @@
-import { frameGallery, players } from '@frametica/contracts';
+import { frameGallery, players, preferences } from '@frametica/contracts';
 import type { CapturedFrame } from '@frametica/contracts';
 import { definePlugin } from '@frametica/core';
 import { Button } from '@frametica/ui/button';
@@ -19,7 +19,7 @@ function timeLabel(time: number) {
   return hours > 0 ? `${hours}:${unit(minutes)}:${ending}` : `${minutes}:${ending}`;
 }
 
-function Preview({ frame }: { frame: CapturedFrame }) {
+function Preview({ frame, zh }: { frame: CapturedFrame; zh: boolean }) {
   const image = useRef<HTMLImageElement>(null);
   useEffect(() => {
     const preview = image.current;
@@ -32,17 +32,18 @@ function Preview({ frame }: { frame: CapturedFrame }) {
     <img
       ref={image}
       className="aspect-video w-full rounded-lg object-contain"
-      alt={`Screenshot at ${timeLabel(frame.time)}`}
+      alt={`${zh ? '截图' : 'Screenshot at'} ${timeLabel(frame.time)}`}
     />
   );
 }
 
 export const frameGalleryView = definePlugin({
   id: 'frame-gallery-view',
-  requires: [frameGallery, players],
+  requires: [preferences, frameGallery, players],
   activate(ctx) {
     const gallery = ctx.get(frameGallery);
     const service = ctx.get(players);
+    const settings = ctx.get(preferences);
     const activeSource = () => {
       const player = service.current();
       return player ? `${player.id}\n${player.mediaId}` : '';
@@ -50,6 +51,7 @@ export const frameGalleryView = definePlugin({
     let mounted: { host: HTMLElement; surface: ReturnType<typeof createUiSurface> } | undefined;
 
     function Gallery({ visible }: { visible: boolean }) {
+      const zh = useSyncExternalStore(settings.watch, settings.get).appearance.language === 'zh';
       const frames = useSyncExternalStore(gallery.watch, gallery.frames);
       useSyncExternalStore(service.watch, activeSource);
       const [collapsedThrough, setCollapsedThrough] = useState(0);
@@ -61,9 +63,9 @@ export const frameGalleryView = definePlugin({
       async function copy(frame: CapturedFrame) {
         try {
           await navigator.clipboard.write([new ClipboardItem({ 'image/png': frame.blob })]);
-          setStatus('Screenshot copied.');
+          setStatus(zh ? '已复制截图。' : 'Screenshot copied.');
         } catch {
-          setStatus('Could not copy the screenshot.');
+          setStatus(zh ? '无法复制截图。' : 'Could not copy the screenshot.');
         }
       }
 
@@ -73,9 +75,15 @@ export const frameGalleryView = definePlugin({
         setStatus('');
         try {
           downloadBlob(await pngArchive(frames), 'frametica-screenshots.zip');
-          setStatus('Screenshots saved.');
+          setStatus(zh ? '已保存全部截图。' : 'Screenshots saved.');
         } catch (error) {
-          setStatus(error instanceof Error ? error.message : 'Could not save screenshots.');
+          setStatus(
+            zh
+              ? '无法保存全部截图，请尝试分批保存。'
+              : error instanceof Error
+                ? error.message
+                : 'Could not save screenshots.',
+          );
         } finally {
           setBusy(false);
         }
@@ -83,7 +91,12 @@ export const frameGalleryView = definePlugin({
 
       if (collapsedThrough >= latest.id) {
         return (
-          <Button type="button" variant="outline" onClick={() => setCollapsedThrough(0)} aria-label="Show screenshots">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setCollapsedThrough(0)}
+            aria-label={zh ? '展开截图列表' : 'Show screenshots'}
+          >
             <Camera size={19} aria-hidden="true" />
             {frames.length}
           </Button>
@@ -92,7 +105,7 @@ export const frameGalleryView = definePlugin({
 
       return (
         <section
-          aria-label="Screenshots"
+          aria-label={zh ? '截图列表' : 'Screenshots'}
           className="flex max-h-[calc(100dvh-32px)] w-[min(300px,calc(100vw-32px))] flex-col text-sm"
         >
           <header className="mb-1 flex shrink-0 justify-end">
@@ -100,7 +113,7 @@ export const frameGalleryView = definePlugin({
               type="button"
               size="icon-sm"
               variant="overlay"
-              aria-label="Collapse screenshots"
+              aria-label={zh ? '收起截图列表' : 'Collapse screenshots'}
               tooltip={false}
               onClick={() => setCollapsedThrough(latest.id)}
             >
@@ -110,7 +123,7 @@ export const frameGalleryView = definePlugin({
           <ol className="min-h-0 space-y-1.5 overflow-auto overscroll-contain">
             {frames.map((frame) => (
               <li key={frame.id} className="group/frame relative overflow-hidden rounded-lg">
-                <Preview frame={frame} />
+                <Preview frame={frame} zh={zh} />
                 <div className="fm-frame-overlay pointer-events-none absolute inset-0 bg-black/30 opacity-0 transition-opacity group-focus-within/frame:opacity-100 group-hover/frame:opacity-100 motion-reduce:transition-none">
                   <Button
                     type="button"
@@ -119,20 +132,20 @@ export const frameGalleryView = definePlugin({
                     className="fm-frame-action absolute bottom-1.5 left-1.5 h-6 px-2 group-focus-within/frame:pointer-events-auto group-hover/frame:pointer-events-auto"
                     disabled={!gallery.canJump(frame)}
                     onClick={() => gallery.jump(frame)}
-                    aria-label={`Jump to ${timeLabel(frame.time)}`}
+                    aria-label={`${zh ? '跳转至' : 'Jump to'} ${timeLabel(frame.time)}`}
                   >
                     <time className="tabular-nums">{timeLabel(frame.time)}</time>
                   </Button>
                   <div
                     className="fm-frame-action absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 group-focus-within/frame:pointer-events-auto group-hover/frame:pointer-events-auto"
-                    aria-label="Screenshot actions"
+                    aria-label={zh ? '截图操作' : 'Screenshot actions'}
                     role="group"
                   >
                     <Button
                       type="button"
                       size="icon-sm"
                       variant="overlay"
-                      aria-label="Save screenshot"
+                      aria-label={zh ? '保存截图' : 'Save screenshot'}
                       tooltip={false}
                       onClick={() => downloadBlob(frame.blob, frame.filename)}
                     >
@@ -142,7 +155,7 @@ export const frameGalleryView = definePlugin({
                       type="button"
                       size="icon-sm"
                       variant="overlay"
-                      aria-label="Copy screenshot"
+                      aria-label={zh ? '复制截图' : 'Copy screenshot'}
                       tooltip={false}
                       onClick={() => {
                         void copy(frame);
@@ -154,7 +167,7 @@ export const frameGalleryView = definePlugin({
                       type="button"
                       size="icon-sm"
                       variant="overlay"
-                      aria-label="Remove screenshot"
+                      aria-label={zh ? '移除截图' : 'Remove screenshot'}
                       tooltip={false}
                       onClick={() => gallery.remove(frame.id)}
                     >
@@ -176,11 +189,11 @@ export const frameGalleryView = definePlugin({
                 }}
               >
                 <Download size={16} aria-hidden="true" />
-                {busy ? 'Saving…' : 'Save all'}
+                {busy ? (zh ? '保存中…' : 'Saving…') : zh ? '全部保存' : 'Save all'}
               </Button>
               <Button type="button" className="flex-1" variant="outline" onClick={gallery.clear}>
                 <Trash2 size={16} aria-hidden="true" />
-                Discard all
+                {zh ? '清空截图' : 'Discard all'}
               </Button>
             </div>
             <p

@@ -4,11 +4,13 @@ const fitted = { scale: 1, x: 0, y: 0 };
 
 export function ZoomImage({
   url,
+  alt,
   pending,
   loaded,
   failed,
 }: {
   url: string;
+  alt: string;
   pending: boolean;
   loaded: () => void;
   failed: () => void;
@@ -44,7 +46,7 @@ export function ZoomImage({
       <img
         ref={image}
         src={url}
-        alt="Video cover"
+        alt={alt}
         draggable={false}
         onLoad={loaded}
         onError={failed}

@@ -118,6 +118,24 @@ test('Bilibili attaches native controls to the active player and follows web ful
   await expect(launcher(page)).toHaveCount(0);
 });
 
+test('Bilibili localizes cover actions and the frame gallery', async ({ page }) => {
+  await load(page);
+  await openTool(page, '查看封面');
+  const cover = page.getByRole('dialog', { name: '视频封面' });
+  await expect(cover.getByRole('img', { name: '视频封面' })).toBeVisible();
+  await cover.getByRole('button', { name: '复制封面链接' }).click();
+  await expect(cover.getByRole('status')).toHaveText('已复制封面链接。');
+  expect(await page.evaluate(() => window.copied)).toBe('https://i0.hdslb.com/cover.jpg');
+  await cover.getByRole('button', { name: '关闭视频封面' }).click();
+  await page.getByRole('button', { name: '视频截图' }).click();
+  const frames = page.getByRole('region', { name: '截图列表' });
+  await expect(frames.getByRole('img', { name: /截图 / })).toBeVisible();
+  await frames.getByRole('button', { name: '收起截图列表' }).click();
+  await page.getByRole('button', { name: '展开截图列表' }).click();
+  await frames.getByRole('button', { name: '清空截图' }).click();
+  await expect(frames).toHaveCount(0);
+});
+
 test('Bilibili keeps the part in share links, uses its own PNG branding, and drops stale views on SPA transitions', async ({
   page,
 }) => {

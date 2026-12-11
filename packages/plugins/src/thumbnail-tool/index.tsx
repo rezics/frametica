@@ -1,4 +1,4 @@
-import { managedDownload, players, thumbnails } from '@frametica/contracts';
+import { managedDownload, players, preferences, thumbnails } from '@frametica/contracts';
 import type { ThumbnailState } from '@frametica/contracts';
 import { definePlugin } from '@frametica/core';
 import { Button } from '@frametica/ui/button';
@@ -16,9 +16,10 @@ const noPlayer: ThumbnailState = { status: 'idle' };
 
 export const thumbnailTool = definePlugin({
   id: 'thumbnail-tool',
-  requires: [players, thumbnails, managedDownload, toolsPanel],
+  requires: [preferences, players, thumbnails, managedDownload, toolsPanel],
   activate(ctx) {
     const service = ctx.get(players);
+    const settings = ctx.get(preferences);
     const covers = ctx.get(thumbnails);
     const download = ctx.get(managedDownload);
     const lightbox = createModal('cover');
@@ -45,6 +46,7 @@ export const thumbnailTool = definePlugin({
     ctx.onDispose(lightbox.dispose);
 
     function Cover({ portal, close }: ModalMount) {
+      const zh = useSyncExternalStore(settings.watch, settings.get).appearance.language === 'zh';
       const cover = useSyncExternalStore(subscribe, snapshot);
       const url = cover.status === 'ready' ? cover.url.href : undefined;
       const [decoded, setDecoded] = useState<string>();
@@ -57,16 +59,17 @@ export const thumbnailTool = definePlugin({
         if (!url) return;
         try {
           await navigator.clipboard.writeText(url);
-          setStatus('Link copied.');
+          setStatus(zh ? '已复制封面链接。' : 'Link copied.');
         } catch {
-          setStatus('Could not copy the link.');
+          setStatus(zh ? '无法复制封面链接。' : 'Could not copy the link.');
         }
       }
       async function save() {
         if (!url || downloading) return;
         const player = service.current();
         const suffix = player && /^[\w-]+$/.test(player.mediaId) ? `-${player.mediaId}` : '';
-        const filename = `cover${suffix}.jpg`;
+        const extension = new URL(url).pathname.match(/\.(jpe?g|png|webp|avif)$/i)?.[1] ?? 'jpg';
+        const filename = `cover${suffix}.${extension}`;
         setDownloading(true);
         setStatus('');
         try {
@@ -75,9 +78,9 @@ export const thumbnailTool = definePlugin({
             if (!response.ok) throw new Error('Could not retrieve the cover.');
             downloadBlob(await response.blob(), filename);
           }
-          setStatus('Cover downloaded.');
+          setStatus(zh ? '已下载封面。' : 'Cover downloaded.');
         } catch {
-          setStatus('Could not download the cover.');
+          setStatus(zh ? '无法下载封面，请尝试打开原图。' : 'Could not download the cover.');
         } finally {
           setDownloading(false);
         }
@@ -90,10 +93,11 @@ export const thumbnailTool = definePlugin({
           }}
         >
           <LightboxContent portal={portal}>
-            <DialogTitle className="sr-only">Video cover</DialogTitle>
+            <DialogTitle className="sr-only">{zh ? '视频封面' : 'Video cover'}</DialogTitle>
             {url && !unavailable && (
               <ZoomImage
                 key={url}
+                alt={zh ? '视频封面' : 'Video cover'}
                 url={url}
                 pending={pending}
                 loaded={() => setDecoded(url)}
@@ -105,11 +109,11 @@ export const thumbnailTool = definePlugin({
                 {pending ? (
                   <p role="status" className="flex items-center gap-2.5">
                     <LoaderCircle className="animate-spin motion-reduce:animate-none" size={22} aria-hidden="true" />
-                    Loading cover…
+                    {zh ? '正在加载封面…' : 'Loading cover…'}
                   </p>
                 ) : (
                   <>
-                    <p role="alert">The video cover is unavailable.</p>
+                    <p role="alert">{zh ? '暂时无法查看视频封面。' : 'The video cover is unavailable.'}</p>
                     <Button
                       type="button"
                       variant="ghost"
@@ -123,7 +127,7 @@ export const thumbnailTool = definePlugin({
                         }
                       }}
                     >
-                      Retry
+                      {zh ? '重试' : 'Retry'}
                     </Button>
                   </>
                 )}
@@ -134,21 +138,21 @@ export const thumbnailTool = definePlugin({
               variant="ghost"
               size="icon"
               className={`absolute top-5 right-5 ${controlStyle}`}
-              aria-label="Close video cover"
+              aria-label={zh ? '关闭视频封面' : 'Close video cover'}
               onClick={close}
             >
               <X size={21} aria-hidden="true" />
             </Button>
             <div className="absolute inset-x-0 bottom-5 flex flex-col items-center gap-2.5">
-              <div className="flex gap-2" role="group" aria-label="Cover actions">
+              <div className="flex gap-2" role="group" aria-label={zh ? '封面操作' : 'Cover actions'}>
                 <Button
                   type="button"
                   size="icon"
                   variant="ghost"
                   className={controlStyle}
                   disabled={!url}
-                  aria-label="Copy cover link"
-                  title="Copy cover link"
+                  aria-label={zh ? '复制封面链接' : 'Copy cover link'}
+                  title={zh ? '复制封面链接' : 'Copy cover link'}
                   onClick={() => {
                     void copyLink();
                   }}
@@ -161,8 +165,8 @@ export const thumbnailTool = definePlugin({
                   variant="ghost"
                   className={controlStyle}
                   disabled={!url}
-                  aria-label="Open original image"
-                  title="Open original image"
+                  aria-label={zh ? '打开原图' : 'Open original image'}
+                  title={zh ? '打开原图' : 'Open original image'}
                   onClick={() => {
                     if (url) window.open(url, '_blank', 'noopener,noreferrer');
                   }}
@@ -175,8 +179,8 @@ export const thumbnailTool = definePlugin({
                   variant="ghost"
                   className={controlStyle}
                   disabled={!url || downloading}
-                  aria-label="Download cover"
-                  title="Download cover"
+                  aria-label={zh ? '下载封面' : 'Download cover'}
+                  title={zh ? '下载封面' : 'Download cover'}
                   onClick={() => {
                     void save();
                   }}
