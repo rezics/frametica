@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Frametica video fixture</title>
+<style>
+  #movie_player { width: 480px; position: relative; background: #202124; color: white; }
+  video { width: 100%; display: block; }
+  .controls { display: flex; justify-content: space-between; }
+  .ytp-left-controls, .ytp-right-controls { display: flex; min-height: 36px; align-items: center; }
+</style>
+<main id="movie_player">
+  <video class="html5-main-video" src="/test-video.webm" preload="auto" muted></video>
+  <div class="controls">
+    <div class="ytp-left-controls"><button type="button">Play</button></div>
+    <div class="ytp-right-controls"><button type="button" class="ytp-fullscreen-button">Full screen</button></div>
+  </div>
+</main>
+</html>
