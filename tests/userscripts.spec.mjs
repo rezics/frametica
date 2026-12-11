@@ -8,6 +8,7 @@ const fixture = fileURLToPath(new URL('./fixtures/player.html', import.meta.url)
 const movie = fileURLToPath(new URL('./fixtures/test-video.webm', import.meta.url));
 const generic = fileURLToPath(new URL('../dist/frametica.user.js', import.meta.url));
 const youtube = fileURLToPath(new URL('../dist/frametica.youtube.user.js', import.meta.url));
+const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 
 const test = base.extend({
   checkRuntimeErrors: [
@@ -77,6 +78,7 @@ test('builds self-contained, differently scoped scripts from independent presets
     expect(script.startsWith('// ==UserScript==\n')).toBeTruthy();
     expect(script).toContain('SPDX-License-Identifier: AGPL-3.0-only');
     expect(script).toContain('Lucide 0.545.0');
+    expect(script).toContain(`// @version      ${version}\n`);
     expect(script).not.toMatch(/^\/\/ @require\b/m);
   }
   expect(generalScript).toContain('html5-player');
@@ -176,7 +178,11 @@ test('YouTube keeps native speeds by default and prepends capture in the right c
   const native = page.getByRole('slider', { name: 'YouTube speed slider' });
   await expect(native).toBeVisible();
   await expect(editor).toBeHidden();
-  await page.getByRole('button', { name: 'Advanced Mode' }).click();
+  const more = page.getByRole('button', { name: 'Advanced Mode', exact: true });
+  const button = await more.boundingBox();
+  expect(button.height).toBeGreaterThanOrEqual(48);
+  expect(button.width).toBeGreaterThan((await page.locator('#native-player-settings').boundingBox()).width * 0.85);
+  await more.click();
   await expect(editor).toBeVisible();
   await expect(native).toBeHidden();
   await editor.getByRole('button', { name: 'Play at 3×', exact: true }).click();
@@ -216,7 +222,8 @@ test('the combined YouTube panel keeps its own transcript and exports WebVTT', a
   await expect(page.getByRole('button', { name: 'Download subtitles', exact: true })).toBeHidden();
   await trigger.click();
   await page.getByRole('button', { name: 'View subtitles' }).click();
-  const native = page.locator('[target-id="engagement-panel-macro-markers-description-chapters"]');
+  const native = page.locator('#native-transcript-panel');
+  expect(await native.getAttribute('target-id')).toBeNull();
   await expect(native.getByText('First & second.', { exact: true })).toBeVisible();
   await expect(native.getByText('0:12', { exact: true })).toBeVisible();
   await expect(native.locator('[data-frametica-transcript-tools]')).toHaveCount(1);
@@ -231,6 +238,27 @@ test('the combined YouTube panel keeps its own transcript and exports WebVTT', a
   );
   await native.getByRole('button', { name: 'Close native transcript' }).click();
   await expect(native.locator('[data-frametica-transcript-tools]')).toHaveCount(0);
+});
+
+test('About identifies the running script at the bottom of the settings sidebar', async ({ page }) => {
+  await mockHost(page, new URL(youtubeUrl).origin);
+  await mockThumbnails(page);
+  await page.goto(youtubeUrl);
+  await page.addScriptTag({ path: youtube });
+  await expect(page.locator('html')).toHaveAttribute('data-frametica-version', version);
+  await page.evaluate(() => window.frameticaMenus.get('Frametica settings')());
+  const dialog = page.getByRole('dialog', { name: 'Frametica settings' });
+  const nav = dialog.getByRole('navigation', { name: 'Settings sections' });
+  const about = nav.getByRole('button', { name: 'About', exact: true });
+  const tools = await nav.getByRole('button', { name: 'Tools', exact: true }).boundingBox();
+  expect((await about.boundingBox()).y).toBeGreaterThan(tools.y + tools.height);
+  await about.click();
+  await expect(dialog.getByRole('heading', { name: 'About', exact: true })).toBeVisible();
+  await expect(dialog.getByText('Frametica for YouTube', { exact: true })).toBeVisible();
+  await expect(dialog.getByText(version, { exact: true })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
 });
 
 test('subtitle tools select the live player track, switch tracks and export SRT and TXT', async ({ page }) => {

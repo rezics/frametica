@@ -250,6 +250,7 @@ export const captionTool = definePlugin({
       const body = panel.querySelector<HTMLElement>(':scope > #content') ?? undefined;
       const host = document.createElement('div');
       host.dataset.frameticaTranscriptTools = '';
+      host.style.flex = '0 0 auto';
       if (body) body.before(host);
       else panel.prepend(host);
       const ui = createUiSurface(host);

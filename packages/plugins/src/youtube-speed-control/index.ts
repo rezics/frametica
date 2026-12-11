@@ -4,15 +4,23 @@ import { element, observeDocument, onNextFrame } from '../shared/dom';
 import { youtubeControls } from '../youtube-toolbar-slots';
 import { createSpeedList } from './speed-list';
 
+const nativeFooterHeight = 64;
 const styles = `
 #movie_player [data-frametica-speed-mode] { min-height: var(--frametica-speed-height, 0); }
 #movie_player [data-frametica-speed-mode="advanced"] > [data-frametica-native-speed] { display: none !important; }
 #movie_player .frametica-speed-list[hidden], #movie_player .frametica-speed-switch[hidden],
 #movie_player .frametica-speed-toolbar > [hidden] { display: none !important; }
-#movie_player .frametica-speed-switch { display: flex; justify-content: flex-end; height: 34px; padding: 0 12px; }
-#movie_player .frametica-speed-switch button, #movie_player .frametica-speed-list button { min-width: 28px; width: auto;
+#movie_player .frametica-speed-switch { box-sizing: border-box; height: ${nativeFooterHeight}px; padding: 8px 12px; }
+#movie_player .frametica-speed-switch button { box-sizing: border-box; display: flex; align-items: center;
+  justify-content: space-between; gap: 16px; width: 100%; height: 48px; padding: 0 16px;
+  border-radius: 24px; background: #ffffff1a; color: inherit; text-align: start;
+  font: inherit; font-size: 14px; font-weight: 600; opacity: 1; }
+#movie_player .frametica-speed-switch button:hover { background: #ffffff33; }
+#movie_player .frametica-speed-switch .frametica-speed-arrow { flex: none; width: 8px; height: 8px;
+  margin-inline-end: 3px; border: solid currentColor; border-width: 2px 2px 0 0; transform: rotate(45deg); }
+#movie_player .frametica-speed-list button { min-width: 28px; width: auto;
   height: 28px; padding: 0 8px; color: inherit; background: transparent; border-radius: 5px; font: inherit; }
-#movie_player .frametica-speed-list button:hover, #movie_player .frametica-speed-switch button:hover { background: #ffffff22; }
+#movie_player .frametica-speed-list button:hover { background: #ffffff22; }
 #movie_player .frametica-speed-list :focus-visible, #movie_player .frametica-speed-switch :focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
 #movie_player .frametica-speed-list { box-sizing: border-box; padding: 3px 12px 7px; color: #fff; font: inherit; }
 #movie_player .frametica-speed-list [role="status"]:not(:empty) { min-height: 1em; margin-top: 3px; color: #ffb4ab; }
@@ -41,9 +49,13 @@ export const youtubeSpeedControl = definePlugin({
     const presets = ctx.get(speedPresets);
     const footer = element('div');
     footer.className = 'frametica-speed-switch';
-    const more = element('button', 'Advanced Mode ›');
+    const more = element('button', 'Advanced Mode');
     more.className = 'ytp-button';
     more.type = 'button';
+    const arrow = element('span');
+    arrow.className = 'frametica-speed-arrow';
+    arrow.setAttribute('aria-hidden', 'true');
+    more.append(arrow);
     footer.append(more);
     let mode: 'native' | 'advanced' = settings.get().speedPanel;
     let active: { native: HTMLElement; shell: HTMLElement; popup: HTMLElement } | undefined;
@@ -77,7 +89,7 @@ export const youtubeSpeedControl = definePlugin({
       if (!active) return;
       const contentHeight = Number.parseFloat(active.shell.style.height);
       const minimum = Number.isFinite(contentHeight)
-        ? `${mode === 'native' ? contentHeight + 34 : Math.max(240, contentHeight)}px`
+        ? `${mode === 'native' ? contentHeight + nativeFooterHeight : Math.max(240, contentHeight)}px`
         : '';
       for (const node of [active.shell, active.popup]) {
         if (node.style.getPropertyValue('--frametica-speed-height') !== minimum) {

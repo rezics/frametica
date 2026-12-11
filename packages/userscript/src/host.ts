@@ -1,4 +1,5 @@
-import { managedDownload, userMenu } from '@frametica/contracts';
+import { managedDownload, scriptInfo, userMenu } from '@frametica/contracts';
+import type { ScriptInfo } from '@frametica/contracts';
 import { definePlugin, startRuntime } from '@frametica/core';
 import { createPreferences } from '@frametica/plugins/preferences';
 import type { Preset } from './preset';
@@ -43,11 +44,12 @@ function downloadPlugin() {
   });
 }
 
-function menuPlugin() {
+function hostPlugin(info: ScriptInfo) {
   return definePlugin({
     id: 'userscript-menu',
-    provides: [userMenu],
+    provides: [userMenu, scriptInfo],
     activate(ctx) {
+      ctx.provide(scriptInfo, info);
       ctx.provide(userMenu, {
         register(label, callback) {
           const id = typeof GM_registerMenuCommand === 'function' ? GM_registerMenuCommand(label, callback) : undefined;
@@ -60,7 +62,7 @@ function menuPlugin() {
   });
 }
 
-export async function runUserscript(preset: Preset) {
+export async function runUserscript(preset: Preset, version: string) {
   if (!document.body)
     await new Promise<void>((resolve) => {
       document.addEventListener('DOMContentLoaded', () => resolve(), { once: true });
@@ -68,6 +70,7 @@ export async function runUserscript(preset: Preset) {
   const owner = 'data-frametica-active';
   if (document.documentElement.hasAttribute(owner)) return;
   document.documentElement.setAttribute(owner, preset.id);
+  document.documentElement.dataset.frameticaVersion = version;
   const key = `frametica:${preset.id}:settings:v1`;
   let runtime: ReturnType<typeof startRuntime> | undefined;
   try {
@@ -89,11 +92,12 @@ export async function runUserscript(preset: Preset) {
       preset.showSpeedPanelSetting,
     );
     runtime = startRuntime(
-      [menuPlugin(), downloadPlugin(), settings.plugin, ...preset.plugins],
+      [hostPlugin({ name: preset.name, version }), downloadPlugin(), settings.plugin, ...preset.plugins],
       settings.initiallyDisabled,
     );
   } catch (error) {
     document.documentElement.removeAttribute(owner);
+    delete document.documentElement.dataset.frameticaVersion;
     throw error;
   }
 }

@@ -155,6 +155,13 @@ export interface UserMenu {
 
 export const userMenu = capability<UserMenu>('user-menu');
 
+export interface ScriptInfo {
+  readonly name: string;
+  readonly version: string;
+}
+
+export const scriptInfo = capability<ScriptInfo>('userscript.info');
+
 export const openSettings = capability<() => void>('settings.open');
 
 export interface CaptionCue {

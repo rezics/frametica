@@ -2,12 +2,9 @@ import { captionProvider } from '@frametica/contracts';
 import type { CaptionCue, Player } from '@frametica/contracts';
 import { capability, definePlugin } from '@frametica/core';
 
-const panelSelector =
-  'ytd-engagement-panel-section-list-renderer[target-id="PAmodern_transcript_view"], ' +
-  'ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-searchable-transcript"], ' +
-  'ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-macro-markers-description-chapters"]';
 const cueSelector = 'ytd-transcript-segment-renderer, transcript-segment-view-model';
-const combined = 'engagement-panel-macro-markers-description-chapters';
+const transcriptIds = new Set(['PAmodern_transcript_view', 'engagement-panel-searchable-transcript']);
+const transcriptTab = '[role="tab"][aria-label="Transcript"]';
 
 export const youtubeTranscript = capability<{
   current(player: Player): HTMLElement | undefined;
@@ -78,15 +75,19 @@ function watchScope(player: Player) {
 }
 
 function currentPanel(player: Player) {
-  return Array.from(watchScope(player)?.querySelectorAll<HTMLElement>(panelSelector) ?? []).find((panel) => {
-    const visible =
-      panel.getAttribute('visibility') === 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED' ||
-      (!panel.hasAttribute('visibility') && panel.getClientRects().length > 0);
-    if (!visible || panel.getAttribute('target-id') !== combined) return visible;
-    const selected = panel.querySelector('[role="tab"][aria-selected="true"]');
-    if (selected?.matches('[aria-label="Transcript"]')) return true;
-    if (selected?.matches('[aria-label="Chapters"]')) return false;
-    return Boolean(panel.querySelector('transcript-segment-view-model, ytd-transcript-search-panel-renderer'));
+  const panels = watchScope(player)?.querySelectorAll<HTMLElement>('ytd-engagement-panel-section-list-renderer');
+  return Array.from(panels ?? []).find((panel) => {
+    const visibility = panel.getAttribute('visibility');
+    if (
+      panel.hidden ||
+      (visibility ? visibility !== 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED' : !panel.getClientRects().length)
+    )
+      return false;
+    if (transcriptIds.has(panel.getAttribute('target-id') ?? '')) return true;
+    const tab = panel.querySelector(transcriptTab);
+    if (tab) return tab.getAttribute('aria-selected') === 'true';
+    // Combined panels may omit target-id. Their rendered transcript cues identify them across locales.
+    return Boolean(panel.querySelector(`${cueSelector}, ytd-transcript-search-panel-renderer`));
   });
 }
 

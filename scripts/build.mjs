@@ -77,7 +77,7 @@ for (const preset of selected) {
       sourcefile: `${id}.entry.ts`,
       contents: `import preset from ${JSON.stringify(entry)};
         import { runUserscript } from './packages/userscript/src/host';
-        void runUserscript(preset).catch((error) => console.error('[Frametica] Could not start', error));`,
+        void runUserscript(preset, ${JSON.stringify(version)}).catch((error) => console.error('[Frametica] Could not start', error));`,
     },
     bundle: true,
     format: 'iife',

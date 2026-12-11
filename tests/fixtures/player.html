@@ -83,7 +83,7 @@
       ><button type="button" id="transcript">Show transcript</button></ytd-video-description-transcript-section-renderer
     >
     <ytd-engagement-panel-section-list-renderer
-      target-id="engagement-panel-macro-markers-description-chapters"
+      id="native-transcript-panel"
       visibility="ENGAGEMENT_PANEL_VISIBILITY_HIDDEN"
       hidden
     >
@@ -124,12 +124,12 @@
       else void document.querySelector('#movie_player').requestFullscreen();
     });
     document.querySelector('#transcript').addEventListener('click', () => {
-      const panel = document.querySelector('[target-id="engagement-panel-macro-markers-description-chapters"]');
+      const panel = document.getElementById('native-transcript-panel');
       panel.hidden = false;
       panel.setAttribute('visibility', 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED');
     });
     document.querySelector('#close-transcript').addEventListener('click', () => {
-      const panel = document.querySelector('[target-id="engagement-panel-macro-markers-description-chapters"]');
+      const panel = document.getElementById('native-transcript-panel');
       panel.hidden = true;
       panel.setAttribute('visibility', 'ENGAGEMENT_PANEL_VISIBILITY_HIDDEN');
     });
