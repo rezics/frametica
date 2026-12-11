@@ -208,6 +208,12 @@ test('the gallery keeps newest screenshots first and supports seek, copy, remove
   await seek(0.65);
   await capture.click();
   await expect(frames).toHaveCount(2);
+  const galleryHost = page.locator('[data-frametica-frame-gallery]');
+  await page.getByRole('button', { name: 'Full screen', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement?.id)).toBe('movie_player');
+  await expect(galleryHost).toHaveCount(0);
+  await page.evaluate(() => document.exitFullscreen());
+  await expect(frames).toHaveCount(2);
   await expect(frames.first().locator('.fm-frame-overlay')).toHaveCSS('opacity', '0');
   await frames.first().hover({ position: { x: 12, y: 12 } });
   await expect(frames.first().locator('.fm-frame-overlay')).toHaveCSS('opacity', '1');
@@ -224,6 +230,10 @@ test('the gallery keeps newest screenshots first and supports seek, copy, remove
   await copy.click();
   await expect.poll(() => page.evaluate(() => window.copiedScreenshotSize ?? 0)).toBeGreaterThan(0);
   await panel.getByRole('button', { name: 'Collapse screenshots' }).click();
+  await page.getByRole('button', { name: 'Web fullscreen', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Exit web fullscreen', exact: true })).toBeVisible();
+  await expect(galleryHost).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Show screenshots' }).click();
   const [archive] = await Promise.all([
     page.waitForEvent('download'),

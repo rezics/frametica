@@ -5,7 +5,7 @@ import { Button } from '@frametica/ui/button';
 import { createUiSurface } from '@frametica/ui/surface';
 import { Camera, Copy, Download, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { observeDocument, onNextFrame } from '../shared/dom';
+import { isNativeFullscreen, observeDocument, onNextFrame } from '../shared/dom';
 import { downloadBlob } from '../shared/download';
 import { pngArchive } from '../shared/png-archive';
 
@@ -47,17 +47,16 @@ export const frameGalleryView = definePlugin({
       const player = service.current();
       return player ? `${player.id}\n${player.mediaId}` : '';
     };
-    let surface: ReturnType<typeof createUiSurface> | undefined;
-    let host: HTMLElement | undefined;
+    let mounted: { host: HTMLElement; surface: ReturnType<typeof createUiSurface> } | undefined;
 
-    function Gallery() {
+    function Gallery({ visible }: { visible: boolean }) {
       const frames = useSyncExternalStore(gallery.watch, gallery.frames);
       useSyncExternalStore(service.watch, activeSource);
       const [collapsedThrough, setCollapsedThrough] = useState(0);
       const [busy, setBusy] = useState(false);
       const [status, setStatus] = useState('');
       const latest = frames[0];
-      if (!latest) return null;
+      if (!latest || !visible) return null;
 
       async function copy(frame: CapturedFrame) {
         try {
@@ -196,32 +195,37 @@ export const frameGalleryView = definePlugin({
     }
 
     function remove() {
-      surface?.dispose();
-      surface = undefined;
-      host = undefined;
+      mounted?.surface.dispose();
+      mounted = undefined;
     }
     function refresh() {
       if (!gallery.frames().length) {
         remove();
         return;
       }
-      const fullscreen = document.fullscreenElement ?? document.querySelector('[data-frametica-web-fullscreen]');
-      const parent = fullscreen ?? document.body;
-      if (host) {
-        if (host.parentElement !== parent) parent.append(host);
+      const root = service.current()?.root;
+      if (isNativeFullscreen(root) || root?.hasAttribute('data-frametica-web-fullscreen')) {
+        if (mounted?.host.isConnected) {
+          mounted.host.remove();
+          mounted.surface.render(<Gallery visible={false} />);
+        }
         return;
       }
-      host = document.createElement('div');
-      host.dataset.frameticaFrameGallery = '';
-      parent.append(host);
-      surface = createUiSurface(host);
-      surface.render(<Gallery />);
+      if (mounted?.host.isConnected) return;
+      if (!mounted) {
+        const host = document.createElement('div');
+        host.dataset.frameticaFrameGallery = '';
+        mounted = { host, surface: createUiSurface(host) };
+      }
+      document.body.append(mounted.host);
+      mounted.surface.render(<Gallery visible />);
     }
 
     const schedule = onNextFrame(refresh, ctx.signal);
     ctx.onDispose(gallery.watch(schedule));
+    ctx.onDispose(service.watch(schedule));
     ctx.onDispose(remove);
-    observeDocument(schedule, ctx.signal, ['data-frametica-web-fullscreen']);
+    observeDocument(schedule, ctx.signal, ['class', 'fullscreen', 'data-frametica-web-fullscreen']);
     document.addEventListener('fullscreenchange', schedule, { signal: ctx.signal });
   },
 });

@@ -10,6 +10,14 @@ export function onNextFrame(callback: () => void, signal: AbortSignal) {
   };
 }
 
+export function isNativeFullscreen(root?: HTMLElement) {
+  return Boolean(
+    document.fullscreenElement ||
+    root?.classList.contains('ytp-fullscreen') ||
+    root?.closest('ytd-watch-flexy[fullscreen]'),
+  );
+}
+
 export function observeDocument(
   callback: () => void,
   signal: AbortSignal,
