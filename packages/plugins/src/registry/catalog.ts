@@ -133,7 +133,7 @@ export function snapshot(
   library: Library,
   reasons: Map<string, string>,
   settings: Preferences,
-  runtime: ReturnType<typeof startRuntime>,
+  runtime: ReturnType<typeof startRuntime> | undefined,
   errors: readonly string[],
   sourceErrors: Map<string, string>,
 ): ManagerSnapshot {
@@ -141,7 +141,7 @@ export function snapshot(
   for (const [id, item] of catalog) {
     const { feature, origin, available, installation, builtin, installed, author, version, sites } = item;
     const { plugins: modules, ...metadata } = feature;
-    const status = modules.map((plugin) => runtime.status(plugin));
+    const status = modules.map((plugin) => runtime?.status(plugin));
     const update = available && installed ? available : undefined;
     plugins.push({
       ...metadata,

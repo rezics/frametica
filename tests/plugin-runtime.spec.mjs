@@ -1,5 +1,53 @@
 import { expect, test } from '@playwright/test';
-import { capability, startRuntime } from '../packages/core/src/index.ts';
+import { capability, notifications, startRuntime } from '../packages/core/src/index.ts';
+
+test('a failed or disposed listener cannot interrupt another plugin', () => {
+  const events = [];
+  const signal = notifications((error) => events.push(error.message));
+  signal.watch(() => {
+    dispose();
+    throw new Error('failed');
+  });
+  const dispose = signal.watch(() => events.push('stale'));
+  signal.watch(() => events.push('live'));
+  signal.emit();
+  expect(events).toEqual(['failed', 'live']);
+});
+
+test('configuration changes restart the provider and its consumers once', () => {
+  const key = capability('config');
+  const log = [];
+  let value = 1;
+  const graph = [
+    {
+      id: 'independent',
+      activate() {
+        log.push('independent');
+      },
+    },
+    {
+      id: 'provider',
+      provides: [key],
+      activate(ctx) {
+        ctx.provide(key, value);
+        ctx.onDispose(() => log.push('stop provider'));
+      },
+    },
+    {
+      id: 'consumer',
+      requires: [key],
+      activate(ctx) {
+        log.push(ctx.get(key));
+        ctx.onDispose(() => log.push('stop consumer'));
+      },
+    },
+  ];
+  const runtime = startRuntime(graph);
+  value = 2;
+  runtime.replace(graph, [], ['provider']);
+  expect(log).toEqual(['independent', 1, 'stop consumer', 'stop provider', 2]);
+  runtime.dispose();
+});
 
 test('hot replacement cleans old dependencies, preserves unrelated state and rolls back failed upgrades', () => {
   const api = capability('api');

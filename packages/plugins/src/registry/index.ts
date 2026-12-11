@@ -47,21 +47,33 @@ export function startPlatform({ site, version, services, features, stored, write
   }
 
   let current = state(stored, readLibrary(record(stored).library, site, report));
-  let currentSnapshot: ManagerSnapshot;
-  const changed = notifications();
-  const managerChanged = notifications();
+  const listenError = (error: unknown) => report(message(error));
+  const changed = notifications(listenError);
+  const managerChanged = notifications(listenError);
+  const getSnapshot = (running?: ReturnType<typeof startRuntime>) =>
+    snapshot(site, current.catalog, current.library, current.reasons, current.settings, running, errors, sourceErrors);
+  // A service can read the catalog during activation, before runtime status is available.
+  let currentSnapshot: ManagerSnapshot = getSnapshot();
   const notify = () => {
-    currentSnapshot = snapshot(
-      site,
-      current.catalog,
-      current.library,
-      current.reasons,
-      current.settings,
-      runtime,
-      errors,
-      sourceErrors,
-    );
+    currentSnapshot = getSnapshot(runtime);
     managerChanged.emit();
+  };
+  const changedModules = (next: typeof current) => {
+    const restart = new Set<string>();
+    const languageChanged = current.settings.appearance.language !== next.settings.appearance.language;
+    for (const [id, { feature, installed }] of next.catalog) {
+      if (!installed || !feature.restartOn) continue;
+      const oldOptions = current.settings.options[id];
+      const options = next.settings.options[id];
+      if (!oldOptions || !options) continue;
+      if (
+        (languageChanged && feature.restartOn === 'options-and-language') ||
+        Object.keys(options).some((key) => oldOptions[key] !== options[key])
+      ) {
+        for (const plugin of feature.plugins) restart.add(plugin.id);
+      }
+    }
+    return restart;
   };
   let pending = Promise.resolve();
   type Change = { settings?: Partial<Preferences>; library?: Library; check?: string };
@@ -79,28 +91,34 @@ export function startPlatform({ site, version, services, features, stored, write
           { cause: error },
         );
       }
+      const restart = changedModules(next);
       current = next;
       try {
-        runtime.replace([...base, ...next.plugins], next.disabled);
-        if (
-          patch.check &&
-          next.catalog.get(patch.check)?.feature.plugins.some((plugin) => runtime.status(plugin) === 'failed')
-        ) {
-          throw new Error('Could not start ' + patch.check);
+        runtime.replace([...base, ...next.plugins], next.disabled, restart);
+        for (const [id, { feature, installed }] of next.catalog) {
+          if (!installed || !next.settings.enabled[id]) continue;
+          const requested = id === patch.check || !previous.settings.enabled[id];
+          if (
+            feature.plugins.some(
+              (plugin) => (requested || restart.has(plugin.id)) && runtime.status(plugin) === 'failed',
+            )
+          ) {
+            throw new Error(
+              next.settings.appearance.language === 'zh'
+                ? '无法启动「' + (feature.zh?.label ?? feature.label) + '」，已还原设置。'
+                : 'Could not start ' + feature.label + '. Settings restored.',
+            );
+          }
         }
       } catch (error) {
         current = previous;
-        runtime.replace([...base, ...previous.plugins], previous.disabled);
+        runtime.replace([...base, ...previous.plugins], previous.disabled, restart);
         await write({ ...previous.settings, library: previous.library });
         notify();
         throw error;
       }
       setAppearance(next.settings.appearance, platformTheme[site]);
-      try {
-        changed.emit();
-      } catch (error) {
-        report(message(error));
-      }
+      changed.emit();
       notify();
     });
     pending = task.catch(() => {});

@@ -49,9 +49,21 @@ test.beforeAll(async () => {
       contents: `
       import preset from './presets/default';
       import { runUserscript } from './host';
+      import { pluginManager } from '@frametica/contracts';
+      import { defineFeature, numberField } from '@frametica/plugins/sdk';
+      const configurable=defineFeature({
+        id:'configurable',label:'Configurable',description:'fixture',group:'tools',requires:[pluginManager],
+        settings:{value:numberField('Value','值',1,1,5)},
+        activate(ctx, options){
+          window.activationLog??=[];
+          window.activationLog.push(ctx.get(pluginManager).get().site+'+'+options.value);
+          ctx.onDispose(()=>window.activationLog.push('-'+options.value));
+          if(options.value===3) throw new Error('unsupported setting')
+        }
+      });
       const failing={id:'broken',label:'Broken',description:'fixture',group:'tools',defaultEnabled:true,
         plugins:[{id:'broken',activate(){throw new Error('fixture failure')}}]};
-      window.ready=runUserscript({...preset,features:[...preset.features,failing]},'1.0.0').then(api=>{window.api=api});
+      window.ready=runUserscript({...preset,features:[...preset.features,failing,configurable]},'1.0.0').then(api=>{window.api=api});
     `,
     },
     bundle: true,
@@ -77,6 +89,39 @@ async function inject(page) {
   await page.evaluate(() => window.ready);
 }
 const item = (page, id) => page.evaluate((key) => window.api.manager.get().plugins.find((p) => p.id === key), id);
+
+test('configuration failures clean partial effects, roll back storage and preserve other plugins', async ({ page }) => {
+  await prepare(page, { enabled: { configurable: true } });
+  const set = (value) => page.evaluate((value) => window.api.prefs.setOptions('configurable', { value }), value);
+  await set(2);
+  await expect(set(3)).rejects.toThrow('Settings restored');
+  expect((await item(page, 'configurable')).status).toBe('active');
+  expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).options.configurable, key)).toEqual({
+    value: 2,
+  });
+  await page.evaluate(async () => {
+    window.api.manager.watch(() => {
+      throw new Error('listener');
+    });
+    window.api.prefs.watch(() => {
+      throw new Error('listener');
+    });
+    window.api.prefs.watch(() => (window.notified = true));
+    await window.api.prefs.setOptions('playback-speed', { speedStep: 0.4 });
+  });
+  expect(await page.evaluate(() => window.notified)).toBe(true);
+  expect(await page.evaluate(() => window.activationLog)).toEqual([
+    'default+1',
+    '-1',
+    'default+2',
+    '-2',
+    'default+3',
+    '-3',
+    'default+2',
+  ]);
+  await set(4);
+  expect(await page.evaluate(() => window.api.prefs.options('configurable'))).toEqual({ value: 4 });
+});
 
 test('a bad native module and damaged source do not prevent settings migration, install or disposal', async ({
   page,

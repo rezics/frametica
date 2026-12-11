@@ -45,6 +45,8 @@ export interface Feature extends FeatureOption {
   readonly plugins: readonly Plugin[];
   /** Available in the local catalog without enabling it on a new installation. */
   readonly optional?: boolean;
+  /** Recreate the feature through the runtime when its own inputs change. */
+  readonly restartOn?: 'options' | 'options-and-language';
 }
 
 export type Site = 'default' | 'youtube' | 'bilibili';

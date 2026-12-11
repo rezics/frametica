@@ -52,6 +52,7 @@ export function defineFeature<T extends Fields>({
   return {
     ...metadata,
     optional: true,
+    restartOn: localized ? 'options-and-language' : 'options',
     defaultEnabled: false,
     plugins: [
       definePlugin({
@@ -59,31 +60,7 @@ export function defineFeature<T extends Fields>({
         requires: [preferences, ...requires],
         activate(ctx) {
           const prefs = ctx.get(preferences);
-          let current: AbortController | undefined;
-          let previous: string | undefined;
-          const apply = () => {
-            if (ctx.signal.aborted) return;
-            const options = prefs.options(id);
-            const zh = prefs.get().appearance.language === 'zh';
-            const signature = JSON.stringify([options, localized && zh]);
-            if (signature === previous) return;
-            current?.abort();
-            const scope = new AbortController();
-            current = scope;
-            previous = signature;
-            activate(
-              {
-                ...ctx,
-                signal: scope.signal,
-                onDispose: (fn) => scope.signal.addEventListener('abort', fn, { once: true }),
-              },
-              options as Values<T>,
-              zh,
-            );
-          };
-          ctx.onDispose(() => current?.abort());
-          apply();
-          ctx.onDispose(prefs.watch(apply));
+          activate(ctx, prefs.options(id) as Values<T>, prefs.get().appearance.language === 'zh');
         },
       }),
     ],

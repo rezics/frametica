@@ -128,19 +128,20 @@ export function startRuntime(
     active.set(plugin, dispose);
   }
 
-  function reconcile(next = graph, disabledIds = disabled) {
+  function reconcile(next = graph, disabledIds = disabled, restart = new Set<string>()) {
     const target = new Set<Plugin>();
     const keep = new Set<Plugin>();
     for (const [plugin, dependencies] of next.sorted) {
       if (!disabledIds.has(plugin.id) && dependencies.every((item) => target.has(item))) {
         target.add(plugin);
         // An unchanged consumer may hold references to a replaced provider.
-        if (active.has(plugin) && dependencies.every((item) => keep.has(item))) keep.add(plugin);
+        if (!restart.has(plugin.id) && active.has(plugin) && dependencies.every((item) => keep.has(item)))
+          keep.add(plugin);
       }
     }
 
     for (const plugin of [...graph.sorted.keys()].reverse()) {
-      if (!target.has(plugin)) failed.delete(plugin);
+      if (!target.has(plugin) || restart.has(plugin.id)) failed.delete(plugin);
       const dispose = active.get(plugin);
       if (dispose && !keep.has(plugin)) {
         active.delete(plugin);
@@ -167,12 +168,12 @@ export function startRuntime(
     }
   }
 
-  function transition(next: typeof graph, disabledIds: Set<string>) {
+  function transition(next: typeof graph, disabledIds: Set<string>, restart?: Set<string>) {
     if (disposed) throw new Error('Plugin runtime is disposed');
     const previous = graph;
     const previousDisabled = disabled;
     try {
-      reconcile(next, disabledIds);
+      reconcile(next, disabledIds, restart);
     } catch (error) {
       try {
         reconcile(previous, previousDisabled);
@@ -218,8 +219,8 @@ export function startRuntime(
       if (active.has(plugin)) return 'active';
       return disabled.has(plugin.id) ? 'disabled' : 'blocked';
     },
-    replace(next: readonly Plugin[], disabledIds: Iterable<string> = []) {
-      transition(sortPlugins(next), new Set(disabledIds));
+    replace(next: readonly Plugin[], disabledIds: Iterable<string> = [], restart: Iterable<string> = []) {
+      transition(sortPlugins(next), new Set(disabledIds), new Set(restart));
     },
     setEnabled(changes: Readonly<Record<string, boolean>>) {
       if (disposed) throw new Error('Plugin runtime is disposed');
@@ -234,7 +235,9 @@ export function startRuntime(
   };
 }
 
-export function notifications() {
+export function notifications(
+  onError: (error: unknown) => void = (error) => console.warn('[Frametica] Listener failed', error),
+) {
   const listeners = new Set<() => void>();
   return {
     watch(this: void, listener: () => void): Dispose {
@@ -242,7 +245,14 @@ export function notifications() {
       return () => listeners.delete(listener);
     },
     emit(this: void) {
-      for (const listener of [...listeners]) listener();
+      for (const listener of [...listeners]) {
+        if (!listeners.has(listener)) continue;
+        try {
+          listener();
+        } catch (error) {
+          onError(error);
+        }
+      }
     },
   };
 }
