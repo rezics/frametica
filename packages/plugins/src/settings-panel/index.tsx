@@ -396,7 +396,20 @@ export const settingsPanel = definePlugin({
         />
       ));
     ctx.onDispose(view.dispose);
-    ctx.onDispose(ctx.get(userMenu).register('Frametica settings', open));
+    const menu = ctx.get(userMenu);
+    const menuTitle = () => (settings.get().appearance.language === 'zh' ? 'Frametica 设置' : 'Frametica settings');
+    let title = menuTitle();
+    let unregister = menu.register(title, open);
+    ctx.onDispose(() => unregister());
+    ctx.onDispose(
+      settings.watch(() => {
+        const next = menuTitle();
+        if (title === next) return;
+        unregister();
+        title = next;
+        unregister = menu.register(title, open);
+      }),
+    );
     ctx.provide(openSettings, open);
   },
 });

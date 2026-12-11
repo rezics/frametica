@@ -52,6 +52,7 @@ export const frameGalleryState = definePlugin({
       ctx.get(shortcuts).register({
         id: 'capture.frame',
         label: 'Capture video frame',
+        zh: '视频截图',
         when: (player) => player.canCapture,
         run: (player) => addFrame(player.id),
       }),

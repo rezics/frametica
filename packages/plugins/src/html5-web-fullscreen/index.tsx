@@ -21,6 +21,7 @@ export const features = [
         ctx.get(shortcuts).register({
           id: 'player.toggle-web-fullscreen',
           label: 'Web fullscreen',
+          zh: '网页全屏',
           defaults: ['w', 'escape'],
           when: (_player, binding) =>
             binding.defaultKey === 'escape' ? view.mode() === 'web-fullscreen' : view.mode() !== 'fullscreen',

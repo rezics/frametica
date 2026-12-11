@@ -89,6 +89,7 @@ export function createShareCard(
         return (
           <Viewer
             {...mount}
+            zh={chinese}
             title={chinese ? '视频分享卡片' : 'Video share card'}
             closeIcon={<X size={20} aria-hidden="true" />}
           >

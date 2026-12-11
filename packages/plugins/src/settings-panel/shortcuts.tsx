@@ -8,7 +8,7 @@ import { defaultShortcuts, shortcutKey, shortcutLabel } from '../shortcuts/keys'
 import { useManager } from './session';
 
 export function ShortcutSettings({
-  actions,
+  actions: registry,
   values,
   disabled,
   onChange,
@@ -19,6 +19,7 @@ export function ShortcutSettings({
   onChange: (id: string, value: ShortcutPreference | undefined) => void;
 }) {
   const { t, snapshot } = useManager();
+  const actions = registry.map((action) => ({ ...action, label: t(action.label, action.zh) }));
   const [query, setQuery] = useState('');
   const [recording, setRecording] = useState<string>();
   const [error, setError] = useState<{ id: string; message: string }>();

@@ -943,6 +943,7 @@ test('settings and the box launcher share a theme, and Escape restores the setti
   const dialog = page.getByRole('dialog', { name: 'Frametica settings' });
   await expect(dialog).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(dock).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(dock).toBeHidden();
   await expect(dialog.getByRole('button', { name: 'Installed', exact: true })).toBeFocused();
   await dialog.getByRole('button', { name: 'Display', exact: true }).click();
   await expect(dialog.getByRole('switch', { name: 'Web fullscreen' })).toBeVisible();
@@ -956,6 +957,7 @@ test('settings and the box launcher share a theme, and Escape restores the setti
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(openSettings).toBeFocused();
+  await expect(dock).toBeVisible();
 });
 
 test('YouTube opens and copies only the current video thumbnail after a slow previous lookup', async ({ page }) => {

@@ -121,6 +121,7 @@ export type ShortcutPreferences = Readonly<Partial<Record<string, ShortcutPrefer
 export interface ShortcutAction {
   readonly id: string;
   readonly label: string;
+  readonly zh?: string;
   readonly defaults?: readonly string[];
   readonly native?: boolean;
   readonly repeat?: boolean;

@@ -103,7 +103,12 @@ export const bilibiliCaptionTool = definePlugin({
         }
       }
       return (
-        <Viewer {...mount} title={zh ? '视频字幕' : 'Video subtitles'} closeIcon={<X size={20} aria-hidden="true" />}>
+        <Viewer
+          {...mount}
+          zh={zh}
+          title={zh ? '视频字幕' : 'Video subtitles'}
+          closeIcon={<X size={20} aria-hidden="true" />}
+        >
           <div className="flex min-h-0 flex-col gap-3 p-4 sm:p-5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="sr-only" id="fm-bili-language-label">

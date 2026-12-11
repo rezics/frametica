@@ -51,10 +51,12 @@ export function Viewer({
   close,
   title,
   closeIcon,
+  zh,
   children,
 }: ModalMount & {
   title: string;
   closeIcon: ReactNode;
+  zh?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -67,7 +69,13 @@ export function Viewer({
       <DialogContent portal={portal} size="viewer" finalFocus={false}>
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-3.5">
           <DialogTitle className="text-lg font-semibold tracking-tight">{title}</DialogTitle>
-          <Button type="button" size="icon" variant="ghost" aria-label={`Close ${title.toLowerCase()}`} onClick={close}>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label={zh ? '关闭' + title : `Close ${title.toLowerCase()}`}
+            onClick={close}
+          >
             {closeIcon}
           </Button>
         </header>

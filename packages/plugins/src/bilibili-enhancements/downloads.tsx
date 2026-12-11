@@ -88,7 +88,7 @@ function DanmakuDialog({ player, zh, ...mount }: ModalMount & { player: Player; 
     downloadBlob(new Blob([output], { type: 'text/plain;charset=utf-8' }), player.mediaId + '-danmaku.' + format);
   }
   return (
-    <Viewer {...mount} title={zh ? '弹幕列表' : 'Danmaku'} closeIcon={<X size={19} aria-hidden="true" />}>
+    <Viewer {...mount} zh={zh} title={zh ? '弹幕列表' : 'Danmaku'} closeIcon={<X size={19} aria-hidden="true" />}>
       {archive ? (
         <>
           <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border px-5 py-3">
@@ -193,7 +193,12 @@ function MediaDialog({
     ? { file: '文件', video: '仅视频', audio: '仅音频' }
     : { file: 'File', video: 'Video only', audio: 'Audio only' };
   return (
-    <Viewer {...mount} title={zh ? '音视频下载' : 'Media downloads'} closeIcon={<X size={19} aria-hidden="true" />}>
+    <Viewer
+      {...mount}
+      zh={zh}
+      title={zh ? '音视频下载' : 'Media downloads'}
+      closeIcon={<X size={19} aria-hidden="true" />}
+    >
       <div className="min-h-0 overflow-auto px-5 py-4">
         <p className="mb-3 text-xs text-muted-foreground">
           {zh

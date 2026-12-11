@@ -28,6 +28,7 @@ export const bilibiliWebFullscreen = definePlugin({
       ctx.get(shortcuts).register({
         id: 'player.toggle-web-fullscreen',
         label: 'Web fullscreen',
+        zh: '网页全屏',
         defaults: ['w', 'escape'],
         when: (_player, binding) =>
           binding.defaultKey === 'escape' ? view.mode() === 'web-fullscreen' : view.mode() !== 'fullscreen',
@@ -131,7 +132,12 @@ export const bilibiliVideoInfo = definePlugin({
         }
       }
       return (
-        <Viewer {...mount} title={zh ? '视频信息' : 'Video details'} closeIcon={<X size={20} aria-hidden="true" />}>
+        <Viewer
+          {...mount}
+          zh={zh}
+          title={zh ? '视频信息' : 'Video details'}
+          closeIcon={<X size={20} aria-hidden="true" />}
+        >
           <dl className="min-h-0 divide-y divide-border overflow-auto px-5">
             {rows.map(
               ({ label, value }) =>

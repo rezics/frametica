@@ -135,6 +135,11 @@
   transform: translateY(-50%);
 }
 
+/* Keep focus restoration intact without stacking the tools beneath a modal. */
+:host([data-frametica-tools][aria-hidden='true']) {
+  visibility: hidden;
+}
+
 :host([data-frametica-tools][data-side='left']) {
   right: auto;
   left: 0;

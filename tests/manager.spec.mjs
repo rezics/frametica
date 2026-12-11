@@ -161,9 +161,14 @@ test('appearance controls localize the manager and move, reorder and hide quick 
   const list = dock.locator('.fm-tool-action');
   await expect(list).toHaveCount(2);
   await expect(list.first()).toContainText('字幕');
-  await page.evaluate(() => window.openManager());
+  await button(dock, 'Frametica 设置').click();
   const chinese = page.getByRole('dialog', { name: 'Frametica 设置' });
   await expect(chinese).toBeVisible();
+  await button(chinese, '快捷键').click();
+  for (const name of ['提高播放倍速', '降低播放倍速', '视频截图']) {
+    await expect(chinese.getByRole('group', { name, exact: true })).toBeVisible();
+  }
+  await button(chinese, '已安装').click();
   await page.setViewportSize({ width: 360, height: 640 });
   await chinese.getByRole('searchbox').fill('playback-speed');
   await chinese.locator('.fm-result').first().click();
@@ -264,7 +269,8 @@ test('only Bilibili offers a hideable settings shortcut on a page without video'
   );
   await page.addInitScript(() => {
     window.GM_registerMenuCommand = (name, open) => {
-      if (name === 'Frametica settings') window.openManager = open;
+      if (name === (location.hostname === 't.bilibili.com' ? 'Frametica 设置' : 'Frametica settings'))
+        window.openManager = open;
       return name;
     };
   });
