@@ -95,6 +95,8 @@ for (const preset of selected) {
     '// @noframes',
     '// @grant        GM_getValue',
     '// @grant        GM_setValue',
+    '// @grant        GM_addValueChangeListener',
+    '// @grant        GM_removeValueChangeListener',
     '// @grant        GM_registerMenuCommand',
     '// @grant        GM_unregisterMenuCommand',
     ...(preset.grants ?? []).map((grant) => `// @grant        ${grant}`),

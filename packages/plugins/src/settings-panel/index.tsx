@@ -67,6 +67,25 @@ function Settings({ settings, shortcutRegistry, manager, tools, info, portal, cl
   const [source, setSource] = useState<string>();
   const [navOpen, setNavOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>({});
+  const baseline = useRef(saved.appearance);
+  // Another tab can change the saved appearance while this editor has unsaved fields.
+  useLayoutEffect(() => {
+    const before = baseline.current;
+    baseline.current = saved.appearance;
+    if (before === saved.appearance) return;
+    setDraft((previous) => {
+      const edited = previous.appearance;
+      if (!edited) return previous;
+      const changes = (Object.keys(edited) as (keyof typeof edited)[])
+        .filter((key) => JSON.stringify(edited[key]) !== JSON.stringify(before[key]))
+        .map((key) => [key, edited[key]] as const);
+      const appearance = { ...saved.appearance, ...Object.fromEntries(changes) };
+      const next = { ...previous };
+      if (JSON.stringify(appearance) === JSON.stringify(saved.appearance)) delete next.appearance;
+      else next.appearance = appearance;
+      return next;
+    });
+  }, [saved.appearance]);
   const [busy, setBusy] = useState(false);
   const [confirmation, confirm] = useState<Operation>();
   const [message, setMessage] = useState<{ text: string; error?: boolean }>();

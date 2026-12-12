@@ -133,20 +133,96 @@ test.beforeAll(async () => {
   bundle = result.outputFiles[0].text;
 });
 
-async function prepare(page, initial) {
+async function prepare(page, initial, userscript) {
   await page.route(host, (route) =>
     route.fulfill({ contentType: 'text/html', body: '<body><video width="320" height="180"></video></body>' }),
   );
   await page.goto(host);
   if (initial)
     await page.evaluate(([id, settings]) => localStorage.setItem(id, JSON.stringify(settings)), [key, initial]);
-  await inject(page);
+  if (userscript) await page.addScriptTag({ path: userscript });
+  else await inject(page);
 }
 async function inject(page) {
   await page.addScriptTag({ content: bundle });
   await page.evaluate(() => window.ready);
 }
 const item = (page, id) => page.evaluate((key) => window.api.manager.get().plugins.find((p) => p.id === key), id);
+
+test('userscript subscriptions consume remote changes once and detach when disposed', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.writes = 0;
+    window.GM_getValue = () => undefined;
+    window.GM_setValue = (name, value) => {
+      window.writes++;
+      window.listener(name, undefined, value, false);
+    };
+    window.GM_addValueChangeListener = (key, cb) => {
+      window.listener = cb;
+      window.storageKey = key;
+      return 12;
+    };
+    window.GM_removeValueChangeListener = (id) => (window.removed = id);
+  });
+  await prepare(page);
+  expect(await page.evaluate(() => window.storageKey)).toBe(key);
+  await page.evaluate(() => {
+    window.listener('frametica:bilibili:settings:v1', undefined, { enabled: { configurable: true } }, true);
+    window.listener(
+      window.storageKey,
+      undefined,
+      { appearance: { theme: 'dark' }, enabled: { 'theme.iris': true } },
+      true,
+    );
+  });
+  const bar = page.locator('[data-frametica-toolbar]');
+  await expect(bar).toHaveAttribute('data-theme', 'dark');
+  expect((await item(page, 'theme.iris')).installed).toBe(true);
+  expect(await page.evaluate(() => window.activationLog)).toBeUndefined();
+  expect(await page.evaluate(() => window.writes)).toBe(0);
+  await page.evaluate(() => window.api.prefs.setOptions('playback-speed', { speedStep: 0.35 }));
+  expect(await page.evaluate(() => window.writes)).toBe(1);
+  await page.evaluate(() => window.api.dispose());
+  expect(await page.evaluate(() => window.removed)).toBe(12);
+  await expect(page.locator('[data-frametica-active]')).toHaveCount(0);
+});
+
+test('a second local tab keeps installed packages and applies only its unsaved appearance fields', async ({
+  page,
+  context,
+}) => {
+  const other = await context.newPage();
+  await other.addInitScript(() => {
+    window.GM_registerMenuCommand = (_title, open) => {
+      window.openManager = open;
+      return 1;
+    };
+  });
+  await prepare(page);
+  await prepare(other, undefined, fileURLToPath(new URL('../dist/frametica.user.js', import.meta.url)));
+  await other.evaluate(() => window.openManager());
+  const dialog = other.getByRole('dialog', { name: 'Frametica settings' });
+  await dialog.getByRole('button', { name: 'Appearance', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Compact', exact: true }).click();
+  const id = await page.evaluate(async (skin) => {
+    const { manager, prefs } = window.api;
+    const id = await manager.saveTheme('Cloud blue', skin);
+    await prefs.update(({ appearance }) => ({ appearance: { ...appearance, theme: 'dark', skin: id } }));
+    return id;
+  }, pkg.theme);
+  await expect(dialog.getByRole('button', { name: 'Cloud blue', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.getByRole('button', { name: 'Dark', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('[data-frametica-toolbar]')).toHaveAttribute('data-density', 'compact');
+  expect(await page.evaluate(() => window.api.prefs.get().appearance)).toMatchObject({
+    skin: id,
+    theme: 'dark',
+    density: 'compact',
+  });
+  await page.evaluate((id) => window.api.manager.uninstall(id), id);
+  await expect(other.locator('[data-frametica-toolbar]')).toHaveCSS('--fm-brand', '#3abfa0');
+  await other.close();
+});
 
 test('configuration failures clean partial effects, roll back storage and preserve other plugins', async ({ page }) => {
   await prepare(page, { enabled: { configurable: true } });

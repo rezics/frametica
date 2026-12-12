@@ -77,15 +77,18 @@ export function startPlatform({ site, version, services, features, stored, write
     return restart;
   };
   let pending = Promise.resolve();
-  type Change = { settings?: Partial<Preferences>; library?: Library; check?: string };
+  type Change = { settings?: Partial<Preferences>; library?: Library; check?: string } | { external: unknown };
   function commit(edit: () => Change) {
     const task = pending.then(async () => {
       const patch = edit();
       const previous = current;
-      const next = state({ ...previous.settings, ...patch.settings }, patch.library ?? previous.library);
+      const external = 'external' in patch;
+      const next = external
+        ? state(patch.external, readLibrary(record(patch.external).library, site, report, previous.library))
+        : state({ ...previous.settings, ...patch.settings }, patch.library ?? previous.library);
       // Write first: a rejected GM_setValue must never clear a live gallery or close a tool.
       try {
-        await write({ ...next.settings, library: next.library });
+        if (!external) await write({ ...next.settings, library: next.library });
       } catch (error) {
         throw new Error(
           previous.settings.appearance.language === 'zh' ? '设置保存失败。' : 'Could not save settings.',
@@ -97,7 +100,7 @@ export function startPlatform({ site, version, services, features, stored, write
       try {
         runtime.replace([...base, ...next.plugins], next.disabled, restart);
         for (const [id, { feature, installed }] of next.catalog) {
-          if (!installed || !next.settings.enabled[id]) continue;
+          if (external || !installed || !next.settings.enabled[id]) continue;
           const requested = id === patch.check || !previous.settings.enabled[id];
           if (
             feature.plugins.some(
@@ -114,7 +117,7 @@ export function startPlatform({ site, version, services, features, stored, write
       } catch (error) {
         current = previous;
         runtime.replace([...base, ...previous.plugins], previous.disabled, restart);
-        await write({ ...previous.settings, library: previous.library });
+        if (!external) await write({ ...previous.settings, library: previous.library });
         notify();
         throw error;
       }
@@ -291,5 +294,5 @@ export function startPlatform({ site, version, services, features, stored, write
     report(id + ' · ' + phase + ' · ' + message(error)),
   );
   notify();
-  return { manager, prefs, dispose: runtime.dispose };
+  return { manager, prefs, sync: (external: unknown) => commit(() => ({ external })), dispose: runtime.dispose };
 }

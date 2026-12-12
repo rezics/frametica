@@ -243,7 +243,12 @@ export function packageId(owner: Origin, pkg: Package) {
   return owner.id + '/' + pkg.id;
 }
 
-export function readLibrary(raw: unknown, site: Site, report: (message: string) => void): Library {
+// Preserve module identity when another tab only changed a setting.
+function reuse<T>(current: T | undefined, next: T): T {
+  return current && JSON.stringify(current) === JSON.stringify(next) ? current : next;
+}
+
+export function readLibrary(raw: unknown, site: Site, report: (message: string) => void, current?: Library): Library {
   const data = record(raw);
   const sources: Source[] = [];
   const installations: Installation[] = [];
@@ -252,12 +257,17 @@ export function readLibrary(raw: unknown, site: Site, report: (message: string) 
       const source = record(item);
       const metadata = origin(source);
       if (sources.some((s) => s.id === metadata.id)) throw new Error('Duplicate source');
-      sources.push({
-        ...metadata,
-        plugins: items(source.plugins, parsePackage, 128),
-        enabled: source.enabled === true,
-        lastRefresh: typeof source.lastRefresh === 'number' ? source.lastRefresh : 0,
-      });
+      sources.push(
+        reuse(
+          current?.sources.find((item) => item.id === metadata.id),
+          {
+            ...metadata,
+            plugins: items(source.plugins, parsePackage, 128),
+            enabled: source.enabled === true,
+            lastRefresh: typeof source.lastRefresh === 'number' ? source.lastRefresh : 0,
+          },
+        ),
+      );
     } catch {
       report('Ignored a damaged source.');
     }
@@ -289,7 +299,10 @@ export function readLibrary(raw: unknown, site: Site, report: (message: string) 
               shortcuts: normalizeShortcuts(saved.shortcuts),
             }
           : undefined;
-      installations.push({ origin: owner, pkg, previous, previousConfig });
+      const before = current?.installations.find(
+        (item) => item.origin.id === owner.id && item.origin.url === owner.url && item.pkg.id === pkg.id,
+      );
+      installations.push({ origin: owner, pkg: reuse(before?.pkg, pkg), previous, previousConfig });
     } catch {
       report('Ignored a damaged plugin.');
     }
