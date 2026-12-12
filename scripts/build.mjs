@@ -41,9 +41,10 @@ for (const directory of (await readdir(pluginsDir, { withFileTypes: true })).sor
   if (
     !Array.isArray(sites) ||
     !sites.length ||
-    !sites.every((site) => Object.hasOwn(presets, site)) ||
+    new Set(sites).size !== sites.length ||
+    !sites.every((site) => typeof site === 'string' && Object.hasOwn(presets, site)) ||
     typeof binding !== 'string' ||
-    !/^\w+$/.test(binding)
+    !/^[A-Za-z_$][\w$]*$/.test(binding)
   ) {
     throw new Error('Invalid plugin manifest: ' + path.pathname);
   }
@@ -84,7 +85,8 @@ for (const preset of selected) {
     `// @name         ${preset.name}`,
     `// @namespace    ${upstream}`,
     `// @version      ${version}`,
-    '// @description  Playback and capture tools for web video',
+    `// @description  ${preset.description}`,
+    `// @description:zh-CN  ${preset.descriptionZh}`,
     `// @homepageURL  ${upstream}`,
     `// @source       ${source}`,
     `// @license      ${license}`,

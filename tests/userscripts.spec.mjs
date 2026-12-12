@@ -81,6 +81,9 @@ test('builds self-contained, differently scoped scripts from independent presets
     expect(script.startsWith('// ==UserScript==\n')).toBeTruthy();
     expect(script).toContain('SPDX-License-Identifier: AGPL-3.0-only');
     expect(script).toContain('Lucide 0.545.0');
+    expect(script).toMatch(/^\/\/ @description:zh-CN\s+.*[\u4e00-\u9fff]/m);
+    expect(script).toContain('@grant        GM_addValueChangeListener');
+    expect(script).toContain('@grant        GM_removeValueChangeListener');
     expect(script).toContain(`// @version      ${version}\n`);
     expect(script).not.toMatch(/^\/\/ @require\b/m);
   }

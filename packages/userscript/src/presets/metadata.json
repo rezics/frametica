@@ -2,6 +2,8 @@
   "default": {
     "id": "default",
     "name": "Frametica",
+    "description": "Playback, frame capture, and optional tools for HTML5 video.",
+    "descriptionZh": "为网页视频提供倍速、截图、网页全屏和可选播放工具。",
     "file": "frametica.user.js",
     "match": ["https://*/*", "http://*/*"],
     "exclude": [
@@ -15,6 +17,8 @@
   "youtube": {
     "id": "youtube",
     "name": "Frametica for YouTube",
+    "description": "YouTube player controls, screenshots, subtitles, cover previews, and share cards.",
+    "descriptionZh": "扩展 YouTube 播放器，支持倍速、截图、字幕导出、封面和分享卡片。",
     "file": "frametica.youtube.user.js",
     "match": ["https://www.youtube.com/*"],
     "grants": ["GM_download", "unsafeWindow"]
@@ -22,6 +26,8 @@
   "bilibili": {
     "id": "bilibili",
     "name": "Frametica for Bilibili",
+    "description": "Bilibili video tools and optional plugins for danmaku, feeds, comments, and live rooms.",
+    "descriptionZh": "扩展哔哩哔哩播放器，按需安装弹幕、动态、评论、直播和界面增强插件。",
     "file": "frametica.bilibili.user.js",
     "match": [
       "https://www.bilibili.com/*",
