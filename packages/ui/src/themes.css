@@ -15,6 +15,14 @@
   --fm-accent: color-mix(in srgb, var(--fm-highlight) 19%, var(--fm-background));
 }
 
+/* Keep the saved swatch intact. Adjust control contrast for near-white or near-black custom colors. */
+:host([data-skin][data-theme='light'][data-pale-brand]:not([data-native-palette])) {
+  --fm-highlight: color-mix(in srgb, var(--fm-brand) 63%, #000);
+}
+:host([data-skin][data-theme='dark'][data-deep-brand]:not([data-native-palette])) {
+  --fm-highlight: color-mix(in srgb, var(--fm-brand) 58%, #fff);
+}
+
 :host([data-skin='neutral'][data-theme='light']) {
   --fm-foreground: #1a232b;
   --fm-muted-foreground: #5d6873;
@@ -70,6 +78,9 @@
   background: var(--fm-highlight);
   color: #fff;
   border-radius: 9px;
+}
+:host([data-skin='youtube'][data-pale-brand]) :is(.fm-mark, .fm-count) {
+  color: #101116;
 }
 
 :host([data-skin='youtube']) .fm-nav-item[aria-current] {
@@ -167,6 +178,11 @@
 }
 :host([data-skin='bilibili']) [data-slot='switch'][data-checked] [data-slot='switch-thumb'] {
   background: #fff;
+}
+:host([data-skin='bilibili'][data-pale-brand][data-theme='dark'])
+  [data-slot='switch'][data-checked]
+  [data-slot='switch-thumb'] {
+  background: #18191c;
 }
 :host([data-skin='bilibili']) .fm-brand {
   letter-spacing: -0.2px;
