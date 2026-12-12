@@ -1,7 +1,36 @@
 import type { PluginListing, Theme } from '@frametica/contracts';
 import { Button } from '@frametica/ui/button';
-import { Check, ChevronRight, MonitorCog } from 'lucide-react';
+import { Check, ChevronRight, Download, MonitorCog } from 'lucide-react';
+import { downloadBlob } from '../shared/download';
 import { useManager } from './session';
+import { ThemeEditor } from './theme-editor';
+
+function exportTheme(plugin: PluginListing) {
+  const { id, label, description, author, version, zh, theme } = plugin;
+  // A portable copy has its own source, independent of the installed package.
+  const source = 'shared-' + id.replace(/[./]/g, '-').slice(0, 41);
+  const catalog = {
+    schemaVersion: 1,
+    id: source,
+    name: label,
+    plugins: [
+      {
+        id: id.split('/').at(-1),
+        label,
+        description,
+        author,
+        version,
+        zh,
+        sites: ['default', 'youtube', 'bilibili'],
+        theme,
+      },
+    ],
+  };
+  downloadBlob(
+    new Blob([JSON.stringify(catalog, null, 2)], { type: 'application/json' }),
+    'frametica-' + source + '.json',
+  );
+}
 
 export function ThemeSwatch({ theme }: { theme: Theme }) {
   return (
@@ -17,6 +46,7 @@ export function ThemeSelector({ openLibrary }: { openLibrary: () => void }) {
   const appearance = draft.appearance ?? saved.appearance;
   const themes = snapshot.plugins.filter((plugin) => plugin.installed && plugin.theme);
   const site = themes.find((plugin) => plugin.id === snapshot.defaultTheme);
+  const selected = themes.find((plugin) => plugin.id === appearance.skin)?.theme ?? site?.theme;
   const choices = [
     { id: 'auto', label: t('Match site', '跟随站点'), detail: site && t(site.label, site.zh?.label), theme: undefined },
     ...themes.map((plugin) => ({
@@ -28,8 +58,9 @@ export function ThemeSelector({ openLibrary }: { openLibrary: () => void }) {
   ];
   return (
     <div className="fm-block">
-      <div className="mb-2 flex items-center justify-between">
-        <h3 className="font-semibold">{t('Theme', '主题')}</h3>
+      <div className="fm-editor-actions mb-2 flex flex-wrap items-center gap-1">
+        <h3 className="mr-auto font-semibold">{t('Theme', '主题')}</h3>
+        {selected && <ThemeEditor base={selected} />}
         <Button type="button" variant="ghost" size="sm" onClick={openLibrary}>
           {t('Theme library', '主题库')}
           <ChevronRight size={14} aria-hidden="true" />
@@ -96,6 +127,15 @@ export function ThemeDetails({ plugin }: { plugin: PluginListing }) {
           </Button>
         )}
       </div>
+      {installed && (
+        <div className="flex flex-wrap gap-2">
+          {plugin.sourceId === 'personal' && <ThemeEditor base={theme} plugin={plugin} />}
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => exportTheme(plugin)}>
+            <Download size={14} aria-hidden="true" />
+            {t('Export theme', '导出主题')}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
