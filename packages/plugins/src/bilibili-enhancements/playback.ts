@@ -28,7 +28,7 @@ const speedMemory = enhancement({
   icon: 'history',
   label: 'Remember playback speed',
   description: 'Restore the last rate, use a fixed rate or remember the last 100 videos on this device.',
-  zh: { label: '记忆倍速', description: '跨分 P 恢复上次倍速、固定使用某个倍速，或在本机分别记住最近 100 个视频。' },
+  zh: { label: '记忆倍速', description: '沿用上次倍速、固定倍速，或分别记住最近 100 个视频的倍速。' },
   settings: {
     mode: choice('Restore mode', '记忆方式', [
       ['last', 'Last used speed', '上次使用的倍速'],

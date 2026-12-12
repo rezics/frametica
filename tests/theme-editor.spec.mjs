@@ -71,6 +71,8 @@ test('theme editor previews valid colors and Escape restores unsaved appearance 
   await button(manager, 'Compact').click();
   await button(manager, 'New theme').click();
   await expect(field(dialog, 'Theme name')).toBeFocused();
+  await expect(manager.locator('.fm-manager')).toHaveCSS('opacity', '0.38');
+  await expect(dialog).toHaveCSS('opacity', '1');
   await expect(button(dialog, 'Dark')).toHaveAttribute('aria-pressed', 'true');
   await expect(button(dialog, 'YouTube')).toHaveAttribute('aria-pressed', 'true');
   await expect(field(dialog, 'Dark accent')).toHaveValue('#ff375d');
@@ -91,6 +93,7 @@ test('theme editor previews valid colors and Escape restores unsaved appearance 
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(button(manager, 'New theme')).toBeFocused();
+  await expect(manager.locator('.fm-manager')).toHaveCSS('opacity', '1');
   await expect(dock).toHaveAttribute('data-theme', 'dark');
   await expect(dock).toHaveAttribute('data-density', 'compact');
   await expect(dock).toHaveAttribute('data-skin', 'youtube');

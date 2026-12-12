@@ -239,6 +239,11 @@
   overflow-wrap: anywhere;
 }
 
+/* Nested dialogs share their parent's backdrop. Keep the theme preview visible behind the editor. */
+[data-manager][data-nested-dialog-open] > .fm-manager {
+  opacity: 0.38;
+}
+
 .fm-manager :is(button, input, textarea, [role='switch'], .fm-file) {
   cursor: pointer;
 }
