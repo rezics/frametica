@@ -88,14 +88,12 @@ export function portableFeature(origin: Origin, pkg: Package): Feature {
               await control(player, command, amount);
             };
             ctx.onDispose(
-              ctx
-                .get(shortcuts)
-                .register({
-                  id: key,
-                  label: pkg.label + ' · ' + command.label,
-                  zh: (pkg.zh?.label ?? pkg.label) + ' · ' + (command.zh ?? command.label),
-                  run,
-                }),
+              ctx.get(shortcuts).register({
+                id: key,
+                label: pkg.label + ' · ' + command.label,
+                zh: (pkg.zh?.label ?? pkg.label) + ' · ' + (command.zh ?? command.label),
+                run,
+              }),
             );
             ctx.onDispose(
               ctx.get(toolsPanel).add({
