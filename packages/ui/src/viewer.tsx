@@ -16,6 +16,7 @@ export function createModal(
     | 'share-card'
     | 'danmaku'
     | 'media-download'
+    | 'post-images'
     | 'video-info'
     | 'playback-tools',
 ) {

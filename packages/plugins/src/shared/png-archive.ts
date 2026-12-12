@@ -12,21 +12,27 @@ function checksum(bytes: Uint8Array) {
   return (value ^ 0xffffffff) >>> 0;
 }
 
-export async function pngArchive(frames: readonly CapturedFrame[]) {
+export function pngArchive(frames: readonly CapturedFrame[]) {
+  return fileArchive(frames);
+}
+
+export async function fileArchive(frames: readonly { blob: Blob; filename: string }[]) {
   const files: BlobPart[] = [];
   const directory: BlobPart[] = [];
   const encoder = new TextEncoder();
   let offset = 0;
   let directorySize = 0;
   if (frames.length > 0xffff || frames.reduce((total, frame) => total + frame.blob.size, 0) > 0xff000000) {
-    throw new Error('Too many screenshots for one archive. Save them in smaller batches.');
+    throw new Error('Too many files for one archive. Save them in smaller batches.');
   }
 
   for (const frame of frames) {
     const name = encoder.encode(frame.filename);
+    if (!name.length || name.length > 0xffff || /[/\\]/.test(frame.filename) || /^\.{1,2}$/.test(frame.filename))
+      throw new Error('Expected a filename without a path.');
     const bytes = new Uint8Array(await frame.blob.arrayBuffer());
     const crc = checksum(bytes);
-    // PNGs are already compressed. A stored ZIP keeps each file intact and avoids extra recompression.
+    // A stored ZIP keeps each image intact without recompressing it.
     const local = new ArrayBuffer(30);
     const header = new DataView(local);
     header.setUint32(0, 0x04034b50, true);
