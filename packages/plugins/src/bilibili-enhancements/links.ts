@@ -17,6 +17,7 @@ function clean(url: URL) {
 
 const links = enhancement({
   id: 'bilibili-clean-links',
+  icon: 'link',
   group: 'tools',
   hosts: [main, ...feeds, live],
   permissions: ['page.modify'],
@@ -137,6 +138,7 @@ export function addCopyButton(target: Element | ShadowRoot, name: 'reply' | 'pos
 
 const originals = enhancement({
   id: 'bilibili-original-images',
+  icon: 'image',
   hosts: [main, ...feeds],
   group: 'tools',
   label: 'Original images',

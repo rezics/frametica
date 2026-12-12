@@ -8,6 +8,7 @@ import type { Controls } from './tool';
 export const speedChooser = tool(
   {
     id: 'speed-chooser',
+    icon: 'gauge',
     group: 'playback',
     label: 'Speed presets',
     description: 'Pick a saved speed, edit presets or use Alt+- and Alt+= to cycle through them.',

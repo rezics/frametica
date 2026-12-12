@@ -32,6 +32,7 @@ const rules = `
 // player at any time, so both modes share a single frame and never copy or reparent the video.
 export const miniPlayer = defineFeature({
   id: 'bilibili-mini-player',
+  icon: 'mini',
   hosts: ['www.bilibili.com'],
   group: 'playback',
   label: 'Mini player',

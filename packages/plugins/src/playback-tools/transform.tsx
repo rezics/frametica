@@ -47,6 +47,7 @@ function styles(video: HTMLElement) {
 export const transform = tool(
   {
     id: 'video-transform',
+    icon: 'sliders',
     group: 'playback',
     label: 'Picture adjustments',
     description: 'Zoom, rotate, mirror and adjust the colors of this video.',

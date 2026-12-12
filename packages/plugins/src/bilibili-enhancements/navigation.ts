@@ -91,6 +91,7 @@ const container = '.bili-header .left-entry > .left-entry-main';
 // Keep native search, login state, messages and profile popovers in their original DOM.
 export const customNavigation = enhancement({
   id: 'bilibili-navbar',
+  icon: 'navigation',
   hosts: [main, ...feeds],
   group: 'display',
   permissions: ['page.modify', 'page.style'],

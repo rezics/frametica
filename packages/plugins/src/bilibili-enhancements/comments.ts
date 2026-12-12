@@ -168,6 +168,7 @@ function comments(
 
 const commentOptions = enhancement({
   id: 'bilibili-comments',
+  icon: 'message',
   localized: true,
   hosts: [main, ...feeds],
   group: 'comments',

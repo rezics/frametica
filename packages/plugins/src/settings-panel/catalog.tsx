@@ -5,24 +5,61 @@ import { Switch } from '@frametica/ui/switch';
 import {
   ArrowLeft,
   ArrowUpCircle,
+  Bookmark,
   Camera,
   Captions,
   Check,
   CheckCircle2,
   ChevronDown,
+  CirclePause,
+  CircleUserRound,
+  Clock3,
+  Columns2,
+  Download,
+  Eraser,
+  ExternalLink,
+  EyeOff,
+  FileDown,
+  FileText,
+  Film,
   Gauge,
+  Hand,
+  History,
+  House,
   Image,
+  Images,
+  Info,
+  Keyboard,
+  Lightbulb,
+  Link,
+  ListFilter,
+  ListVideo,
   Maximize,
   MessageCircle,
   MessageSquareText,
   Monitor,
+  MonitorCog,
+  MonitorPlay,
+  Moon,
+  Mouse,
   Newspaper,
   Package,
   Palette,
+  PanelBottom,
+  PanelRight,
+  PanelTop,
+  PanelsTopLeft,
+  PictureInPicture2,
+  Puzzle,
   Radio,
+  Repeat,
   Search,
   Share2,
+  SkipForward,
+  SlidersHorizontal,
   SquarePlay,
+  Volume2,
+  VolumeX,
   Wrench,
 } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
@@ -59,6 +96,46 @@ const icons: Record<NonNullable<FeatureOption['icon']>, typeof Gauge> = {
   captions: Captions,
   share: Share2,
   maximize: Maximize,
+  history: History,
+  hd: MonitorCog,
+  sliders: SlidersHorizontal,
+  next: SkipForward,
+  screen: MonitorPlay,
+  mouse: Mouse,
+  touch: Hand,
+  pause: CirclePause,
+  clock: Clock3,
+  controls: PanelBottom,
+  list: ListVideo,
+  light: Lightbulb,
+  top: PanelTop,
+  home: House,
+  side: PanelRight,
+  article: FileText,
+  hide: EyeOff,
+  moon: Moon,
+  user: CircleUserRound,
+  search: Search,
+  navigation: PanelsTopLeft,
+  messages: MessageSquareText,
+  message: MessageCircle,
+  filter: ListFilter,
+  archive: FileDown,
+  download: Download,
+  panels: Columns2,
+  link: Link,
+  clean: Eraser,
+  volume: Volume2,
+  mute: VolumeX,
+  bookmark: Bookmark,
+  images: Images,
+  external: ExternalLink,
+  mini: PictureInPicture2,
+  keys: Keyboard,
+  repeat: Repeat,
+  film: Film,
+  info: Info,
+  puzzle: Puzzle,
 };
 const accessLabels = new Map<string, [string, string]>([
   ['player.read', ['Read video information', '读取视频信息']],
@@ -548,6 +625,7 @@ export function Catalog({
                 key={plugin.id}
                 type="button"
                 className="fm-result"
+                data-plugin={plugin.id}
                 aria-label={name}
                 aria-pressed={active === plugin}
                 onClick={(event) => {
@@ -558,7 +636,11 @@ export function Catalog({
                 {plugin.theme ? <ThemeSwatch theme={plugin.theme} /> : <Icon size={17} aria-hidden="true" />}
                 <span className="grid min-w-0 gap-0.5">
                   <span className="font-medium">{name}</span>
-                  <Status plugin={plugin} />
+                  {plugin.status === 'available' ? (
+                    <span className="text-xs text-muted-foreground">{t(...groupNames[plugin.group])}</span>
+                  ) : (
+                    <Status plugin={plugin} />
+                  )}
                 </span>
                 {plugin.updateVersion && <ArrowUpCircle size={15} aria-label={t('Update available', '有可用更新')} />}
               </button>

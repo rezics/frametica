@@ -40,6 +40,7 @@ function hasSelection(input: HTMLInputElement) {
 
 export const directSearch = enhancement({
   id: 'bilibili-direct-search',
+  icon: 'search',
   group: 'tools',
   permissions: ['page.read', 'page.modify'],
   hosts: [main, ...feeds, live],

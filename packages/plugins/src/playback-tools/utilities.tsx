@@ -14,6 +14,7 @@ function remaining(ms: number) {
 export const sleepTimer = tool(
   {
     id: 'sleep-timer',
+    icon: 'moon',
     group: 'tools',
     label: 'Sleep timer',
     description: 'Pause this video after a chosen number of minutes.',
@@ -142,6 +143,7 @@ export const sleepTimer = tool(
 export const pictureInPicture = tool(
   {
     id: 'picture-in-picture',
+    icon: 'mini',
     label: 'Picture-in-picture',
     group: 'tools',
     description: 'Pop the video out into a floating browser window or bring it back.',

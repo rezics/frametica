@@ -26,6 +26,7 @@ function avatar(event: Event) {
 
 export const avatarPreview = enhancement({
   id: 'bilibili-avatar',
+  icon: 'user',
   hosts: [main, ...feeds, live],
   group: 'display',
   permissions: ['page.read', 'page.modify', 'network.bilibili'],

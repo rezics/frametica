@@ -35,6 +35,7 @@ function cards(signal: AbortSignal, selector: string, visit: (card: HTMLElement)
 const postSelector = '.bili-dyn-list__item, :not(.bili-dyn-list__item) > .bili-dyn-item';
 const postFilter = enhancement({
   id: 'bilibili-feed-filter',
+  icon: 'filter',
   group: 'feeds',
   hosts: feeds,
   permissions: ['page.read', 'page.style'],
@@ -83,6 +84,7 @@ const postFilter = enhancement({
 
 const postLayout = enhancement({
   id: 'bilibili-feed-layout',
+  icon: 'panels',
   group: 'feeds',
   hosts: feeds,
   permissions: ['page.style'],
@@ -121,6 +123,7 @@ const postLayout = enhancement({
 
 const postActions = enhancement({
   id: 'bilibili-feed-actions',
+  icon: 'share',
   localized: true,
   group: 'feeds',
   hosts: feeds,
@@ -174,6 +177,7 @@ const postActions = enhancement({
 
 const videoFilter = enhancement({
   id: 'bilibili-video-filter',
+  icon: 'hide',
   group: 'display',
   hosts: [main],
   permissions: ['page.read', 'page.style'],

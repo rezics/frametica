@@ -16,6 +16,7 @@ const room = { group: 'live', hosts: [live] } as const;
 const cleaner = enhancement({
   ...room,
   id: 'bilibili-live-clean',
+  icon: 'clean',
   label: 'Simplify live rooms',
   description: 'Hide gift effects, system messages and visual clutter in the chat and player.',
   zh: { label: '简化直播间', description: '分别隐藏礼物区、聊天区通知、身份装饰、排行榜和活动推广。' },
@@ -52,6 +53,7 @@ const cleaner = enhancement({
 const backgroundVolume = enhancement({
   ...room,
   id: 'bilibili-live-volume',
+  icon: 'volume',
   label: 'Background room volume',
   description: 'Reduce the volume in background tabs and restore the original level on return.',
   zh: { label: '直播前后台音量', description: '标签页切到后台时降低直播音量，回到前台时恢复。' },
@@ -94,6 +96,7 @@ interface LivePlayer {
 const defaultView = enhancement({
   ...room,
   id: 'bilibili-live-defaults',
+  icon: 'sliders',
   label: 'Live player defaults',
   description: 'Open live rooms in web fullscreen and pick the highest quality offered by the player.',
   zh: { label: '直播默认模式与画质', description: '打开直播间时切换到网页全屏，或从播放器提供的画质中选择最高档。' },
@@ -131,6 +134,7 @@ const defaultView = enhancement({
 const homepage = enhancement({
   ...room,
   id: 'bilibili-live-home',
+  icon: 'mute',
   label: 'Quiet live homepage',
   description: 'Mute or pause previews on the live homepage without changing room playback.',
   zh: { label: '直播首页静音', description: '静音或暂停直播首页的预览，进入直播间后不再干预播放。' },

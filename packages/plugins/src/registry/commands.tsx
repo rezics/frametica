@@ -58,6 +58,7 @@ export function portableFeature(origin: Origin, pkg: Package): Feature {
     description: pkg.description,
     zh: pkg.zh,
     group: 'tools',
+    icon: 'puzzle',
     defaultEnabled: true,
     settings,
     permissions: [

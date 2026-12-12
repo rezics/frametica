@@ -16,6 +16,7 @@ import {
 
 const controls = enhancement({
   id: 'bilibili-danmaku',
+  icon: 'messages',
   hosts: [main],
   group: 'danmaku',
   label: 'Danmaku defaults',
@@ -88,6 +89,7 @@ function seekTarget(text: string) {
 
 const filter = enhancement({
   id: 'bilibili-danmaku-filter',
+  icon: 'filter',
   hosts: [main],
   group: 'danmaku',
   label: 'Filter and jump from danmaku',

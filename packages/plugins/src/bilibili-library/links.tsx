@@ -58,6 +58,7 @@ function open(url: URL, newTab: boolean) {
 
 export const watchLater = defineFeature({
   id: 'bilibili-watchlater-links',
+  icon: 'clock',
   group: 'tools',
   hosts: [main, ...feeds],
   permissions: ['page.read', 'page.modify'],
@@ -149,6 +150,7 @@ function playable(anchor: HTMLAnchorElement) {
 
 export const relatedLinks = defineFeature({
   id: 'bilibili-related-links',
+  icon: 'external',
   group: 'display',
   hosts: [main],
   localized: true,

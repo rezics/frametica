@@ -253,6 +253,7 @@ const cards =
 const marker = 'data-frametica-album';
 export const postImages = defineFeature({
   id: 'bilibili-post-images',
+  icon: 'images',
   label: 'Post and article gallery',
   description: 'Preview a post or article’s images. Save selected originals as a ZIP or export their links.',
   zh: {

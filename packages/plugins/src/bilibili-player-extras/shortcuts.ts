@@ -51,6 +51,7 @@ function wide({ root }: Player) {
 
 export const playerKeys = defineFeature({
   id: 'bilibili-player-keys',
+  icon: 'keys',
   hosts: ['www.bilibili.com'],
   group: 'playback',
   label: 'Player shortcuts',

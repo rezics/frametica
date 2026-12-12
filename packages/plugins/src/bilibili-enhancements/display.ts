@@ -6,6 +6,7 @@ const header = enhancement({
   ...siteDisplay,
   hosts: [main, ...feeds],
   id: 'bilibili-header',
+  icon: 'top',
   label: 'Simplify the header',
   description: 'Hide the banner, channel list and trending searches independently.',
   zh: { label: '精简顶栏', description: '按需隐藏顶部横幅、频道导航和搜索热榜。' },
@@ -39,6 +40,7 @@ const header = enhancement({
 const home = enhancement({
   ...siteDisplay,
   id: 'bilibili-home',
+  icon: 'home',
   label: 'Simplify the home feed',
   description: 'Keep the video grid and choose which home page modules to display.',
   zh: { label: '首页净化', description: '保留视频列表，按需隐藏轮播、推广、直播和浮动工具。' },
@@ -70,6 +72,7 @@ const home = enhancement({
 const sidebar = enhancement({
   ...siteDisplay,
   id: 'bilibili-recommendations',
+  icon: 'side',
   label: 'Clean video sidebar',
   description: 'Hide related videos, livestreams and series promotions without hiding episodes.',
   zh: { label: '播放页侧栏净化', description: '独立隐藏视频推荐、直播推荐和番剧推广，保留选集列表。' },
@@ -96,6 +99,7 @@ const sidebar = enhancement({
 const reading = enhancement({
   ...siteDisplay,
   id: 'bilibili-video-layout',
+  icon: 'article',
   label: 'Video details and episodes',
   description: 'Expand descriptions and episode titles, and simplify the action row.',
   zh: { label: '视频简介与选集', description: '展开视频简介，完整显示分 P 和选集标题，按需精简视频操作栏。' },
@@ -134,6 +138,7 @@ const reading = enhancement({
 const popups = enhancement({
   ...siteDisplay,
   id: 'bilibili-player-popups',
+  icon: 'hide',
   label: 'Hide player pop-ups',
   description: 'Remove prompts and interactive cards while keeping playback controls accessible.',
   zh: { label: '隐藏播放器弹窗', description: '按类型关闭一键三连提示、投票、评分、预约与视频卡片。' },
@@ -169,6 +174,7 @@ const theme = enhancement({
   ...siteDisplay,
   hosts: [main, ...feeds],
   id: 'bilibili-theme',
+  icon: 'moon',
   label: 'Reading theme',
   description: 'Darken the page and switch to slimmer scrollbars without altering video colors.',
   zh: { label: '深色阅读主题', description: '调整网页背景、正文与滚动条，保留视频、封面和图片原色。' },

@@ -12,6 +12,7 @@ const queue =
 
 export const nativeActions = defineFeature({
   id: 'bilibili-library-actions',
+  icon: 'bookmark',
   group: 'tools',
   hosts: [main],
   requires: [toolsPanel],

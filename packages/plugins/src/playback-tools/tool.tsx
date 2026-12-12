@@ -14,7 +14,7 @@ import type { PlaybackElement } from '../shared/video';
 
 type Metadata = Pick<
   Feature,
-  'id' | 'label' | 'description' | 'group' | 'settings' | 'dependencies' | 'permissions'
+  'id' | 'icon' | 'label' | 'description' | 'group' | 'settings' | 'dependencies' | 'permissions'
 > & {
   zh: NonNullable<Feature['zh']>;
 };

@@ -25,6 +25,7 @@ const memoryId = 'bilibili-speed-memory';
 const speedMemory = enhancement({
   ...playback,
   id: memoryId,
+  icon: 'history',
   label: 'Remember playback speed',
   description: 'Restore the last rate, use a fixed rate or remember the last 100 videos on this device.',
   zh: { label: '记忆倍速', description: '跨分 P 恢复上次倍速、固定使用某个倍速，或在本机分别记住最近 100 个视频。' },
@@ -138,6 +139,7 @@ function selectQuality(root: HTMLElement, ceiling: number) {
 const quality = enhancement({
   ...playback,
   id: 'bilibili-quality',
+  icon: 'hd',
   label: 'Default video quality',
   description: 'Select an available quality from the native player menu once per video. Skip locked choices.',
   zh: {
@@ -164,6 +166,7 @@ const quality = enhancement({
 const defaults = enhancement({
   ...playback,
   id: 'bilibili-playback-defaults',
+  icon: 'sliders',
   label: 'Playback on open',
   description: 'Choose whether to start, pause or reset position when a video opens.',
   zh: {
@@ -243,6 +246,7 @@ function applyNextMode(mode: string) {
 const continuous = enhancement({
   ...playback,
   id: 'bilibili-auto-next',
+  icon: 'next',
   label: 'Play next video',
   description: 'Manage Bilibili’s auto-next switch independently of initial playback.',
   zh: { label: '自动连播', description: '在每个视频开始时设置站内连播开关，可仅在分 P、合集和番剧中启用。' },
@@ -261,6 +265,7 @@ const continuous = enhancement({
 const view = enhancement({
   ...playback,
   id: 'bilibili-default-view',
+  icon: 'screen',
   label: 'Default player mode',
   description: 'Open videos in wide or web fullscreen mode and optionally scroll to the player.',
   zh: { label: '默认播放器模式', description: '打开视频时进入宽屏或网页全屏，可自动将播放器移到视口顶部。' },

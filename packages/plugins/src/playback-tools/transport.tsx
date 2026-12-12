@@ -51,6 +51,7 @@ const empty: Segment = { a: 0, active: false };
 export const abLoop = tool(
   {
     id: 'ab-loop',
+    icon: 'repeat',
     label: 'A–B loop',
     group: 'playback',
     description: 'Mark two points to repeat part of the video. Use Alt+[ and Alt+] while watching.',
@@ -208,6 +209,7 @@ const fpsOptions = [23.976, 24, 25, 29.97, 30, 50, 59.94, 60, 120];
 export const frameStep = tool(
   {
     id: 'frame-step',
+    icon: 'film',
     label: 'Frame step',
     group: 'playback',
     description: 'Pause and step by the selected frame interval with Alt+comma or Alt+period.',

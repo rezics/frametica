@@ -10,6 +10,7 @@ const clamp = (value: number, max = 1) => Math.min(max, Math.max(0, value));
 const pointer = enhancement({
   ...interaction,
   id: 'bilibili-pointer',
+  icon: 'mouse',
   label: 'Mouse controls',
   description: 'Customize player wheel volume and double-click behavior.',
   zh: { label: '播放器鼠标操作', description: '调整滚轮音量步长和方向，禁用双击全屏或改为网页全屏。' },
@@ -74,6 +75,7 @@ const pointer = enhancement({
 const touch = enhancement({
   ...interaction,
   id: 'bilibili-gestures',
+  icon: 'touch',
   label: 'Touch gestures',
   description: 'Swipe horizontally to seek or vertically to change volume within the video.',
   zh: { label: '播放器触摸手势', description: '在视频画面上横向滑动快进快退，纵向滑动调节音量。' },
@@ -140,6 +142,7 @@ const touch = enhancement({
 const visibility = enhancement({
   ...interaction,
   id: 'bilibili-auto-pause',
+  icon: 'pause',
   label: 'Pause when away',
   description: 'Pause playback when the tab or player is hidden. Only resume a video paused by this plugin.',
   zh: { label: '离开时暂停', description: '标签页隐藏或播放器滚出视口时暂停，仅自动恢复被本插件暂停的视频。' },
@@ -191,6 +194,7 @@ const visibility = enhancement({
 const clock = enhancement({
   ...interaction,
   id: 'bilibili-player-clock',
+  icon: 'clock',
   localized: true,
   group: 'display',
   hosts: [main, live],
@@ -248,6 +252,7 @@ const clock = enhancement({
 const controls = enhancement({
   ...interaction,
   id: 'bilibili-control-bar',
+  icon: 'controls',
   group: 'display',
   permissions: ['page.style'],
   label: 'Player control bar',
@@ -291,6 +296,7 @@ function episode(step: number) {
 const episodeKeys = enhancement({
   ...interaction,
   id: 'bilibili-episode-keys',
+  icon: 'list',
   label: 'Episode shortcuts',
   zh: { label: '分 P 快捷键', description: '按 Alt + ↑ / ↓ 切换上一个或下一个分 P，可在快捷键设置中修改。' },
   description: 'Use Alt + Up / Down for the previous or next part. Change the bindings in Shortcuts.',
@@ -316,6 +322,7 @@ const episodeKeys = enhancement({
 const dimmer = enhancement({
   ...interaction,
   id: 'bilibili-dim-page',
+  icon: 'light',
   group: 'display',
   label: 'Dim during playback',
   description: 'Darken the page around the playing video. Pause or scroll away to restore the page.',

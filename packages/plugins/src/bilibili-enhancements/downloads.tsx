@@ -255,6 +255,7 @@ function MediaDialog({
 
 const bullets = enhancement({
   id: 'bilibili-danmaku-export',
+  icon: 'archive',
   localized: true,
   label: 'Search and export danmaku',
   description: 'Browse the current comment pool, jump to a timestamp or save XML, JSON and ASS files.',
@@ -280,6 +281,7 @@ const bullets = enhancement({
 
 const media = enhancement({
   id: 'bilibili-media-download',
+  icon: 'download',
   localized: true,
   label: 'Media downloads',
   description: 'Save public files offered by the current video. DASH audio and video are saved separately.',

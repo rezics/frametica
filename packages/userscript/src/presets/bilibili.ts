@@ -43,6 +43,7 @@ export default definePreset({
     ),
     {
       id: bilibiliVideoInfo.id,
+      icon: 'info',
       label: 'Video information',
       description: 'View metadata and copy a clean or timestamped link.',
       zh: { label: '视频信息', description: '查看视频信息，复制干净链接或当前时间点链接。' },
