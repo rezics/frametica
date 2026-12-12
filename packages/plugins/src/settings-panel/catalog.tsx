@@ -300,8 +300,8 @@ function PackageActions({ plugin, installedNow }: { plugin: PluginListing; insta
       ].join('\n'),
       action,
       run: async () => {
-        if (update) return manager.update(id);
-        await manager.install(id);
+        if (update) return manager.update(plugin);
+        await manager.install(plugin);
         installedNow();
       },
     });
@@ -333,7 +333,7 @@ function PackageActions({ plugin, installedNow }: { plugin: PluginListing; insta
                 '恢复上一版本及当时的指令设置与快捷键？',
               ),
               action: t('Roll back', '回退'),
-              run: () => manager.rollback(id),
+              run: () => manager.rollback(plugin),
             })
           }
         >
@@ -350,7 +350,7 @@ function PackageActions({ plugin, installedNow }: { plugin: PluginListing; insta
               title: label(plugin, t),
               description: t('Remove this plugin from the current script?', '从当前脚本卸载此插件？'),
               action: t('Uninstall', '卸载'),
-              run: () => manager.uninstall(id),
+              run: () => manager.uninstall(plugin),
             })
           }
         >

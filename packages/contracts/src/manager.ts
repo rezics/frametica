@@ -131,18 +131,21 @@ export interface ManagerSnapshot {
   readonly errors: readonly string[];
 }
 
+/** Pass the original listing to bind a confirmation to its reviewed contents, or an ID to use the latest state. */
+export type PluginTarget = string | PluginListing;
+
 export interface PluginManager {
   get(this: void): ManagerSnapshot;
   watch(this: void, listener: () => void): Dispose;
-  saveTheme(label: string, theme: Theme, id?: string): Promise<string>;
+  saveTheme(label: string, theme: Theme, target?: PluginTarget): Promise<string>;
   addSource(url: string): Promise<void>;
   refreshSource(id: string): Promise<void>;
   enableSource(id: string, enabled: boolean): Promise<void>;
   removeSource(id: string): Promise<void>;
-  install(id: string): Promise<void>;
-  uninstall(id: string): Promise<void>;
-  update(id: string): Promise<void>;
-  rollback(id: string): Promise<void>;
+  install(target: PluginTarget): Promise<void>;
+  uninstall(target: PluginTarget): Promise<void>;
+  update(target: PluginTarget): Promise<void>;
+  rollback(target: PluginTarget): Promise<void>;
   exportSettings(): string;
   importSettings(json: string): Promise<void>;
 }

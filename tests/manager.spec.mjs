@@ -275,6 +275,50 @@ test('theme plugins preview against the site, revert on cancel, and persist inde
   await expect(dock).toHaveAttribute('data-theme', 'dark');
 });
 
+test('a refresh in another tab cannot replace a package after its permission review opens', async ({
+  page,
+  context,
+}) => {
+  const dialog = await mount(page);
+  const url = 'https://catalog.frametica.test/index.json';
+  const serve = (json) => (route) => route.fulfill({ json, headers: { 'Access-Control-Allow-Origin': '*' } });
+  await page.route(url, serve(source));
+  await button(dialog, 'Sources').click();
+  await dialog.getByLabel('Source URL or JSON').fill(url);
+  await button(dialog, 'Add source').click();
+  await button(dialog, 'Browse Extra tools').click();
+  await button(dialog, 'Install').click();
+  const review = page.locator('[data-confirm]');
+  await expect(review).toContainText('1.0.0');
+  await expect(review).not.toContainText('Write to clipboard');
+  const other = await context.newPage();
+  const remote = await mount(other);
+  // A source can even reuse a version number, so matching only by version is insufficient.
+  await other.route(
+    url,
+    serve({
+      ...source,
+      plugins: source.plugins.map((pkg) => ({
+        ...pkg,
+        description: 'New command set',
+        commands: [{ id: 'copy', label: 'Copy time', action: 'copy-time' }],
+      })),
+    }),
+  );
+  await button(remote, 'Sources').click();
+  await button(remote, 'Refresh Extra tools').click();
+  await expect(remote.getByRole('status')).toContainText('Source refreshed.');
+  await expect(page.locator('.fm-detail')).toContainText('New command set');
+  await button(review, 'Install').click();
+  await expect(dialog.getByRole('alert')).toContainText('changed');
+  await expect(dialog.getByRole('switch', { name: 'Study mode' })).toHaveCount(0);
+  await button(dialog, 'Install').click();
+  await expect(review).toContainText('Write to clipboard');
+  await button(review, 'Install').click();
+  await expect(dialog.getByRole('switch', { name: 'Study mode' })).toBeChecked();
+  await other.close();
+});
+
 test('source refresh shows changed permissions before an update and permits rollback', async ({ page }) => {
   const dialog = await mount(page);
   const url = 'https://catalog.frametica.test/index.json';

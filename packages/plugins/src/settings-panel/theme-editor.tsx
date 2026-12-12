@@ -5,6 +5,7 @@ import { previewAppearance } from '@frametica/ui/surface';
 import { Check, Moon, Pencil, Plus, RotateCcw, Sun } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
+import { errorText, LocalizedError } from '../shared/errors';
 import { useManager } from './session';
 
 interface Props {
@@ -60,6 +61,7 @@ function ThemeForm({
   close,
 }: Props & { trigger: RefObject<HTMLButtonElement | null>; close: () => void }) {
   const { portal, t, manager, draft, saved, edit, perform, busy } = useManager();
+  const original = useRef(plugin).current;
   const appearance = draft.appearance ?? saved.appearance;
   const [name, setName] = useState(plugin?.label ?? '');
   const [theme, setTheme] = useState(base);
@@ -103,11 +105,15 @@ function ThemeForm({
     perform(
       async () => {
         try {
-          const skin = await manager.saveTheme(label, theme, plugin?.id);
+          const skin = await manager.saveTheme(label, theme, original);
           if (!plugin) edit({ appearance: { ...appearance, skin } });
           close();
         } catch (failure) {
-          setError(t('Could not save this theme. Try again.', '主题保存失败，请重试。'));
+          setError(
+            failure instanceof LocalizedError
+              ? errorText(failure, appearance.language === 'zh')
+              : t('Could not save this theme. Try again.', '主题保存失败，请重试。'),
+          );
           throw failure;
         }
       },

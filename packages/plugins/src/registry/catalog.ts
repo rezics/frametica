@@ -1,6 +1,6 @@
-import type { Feature, ManagerSnapshot, PluginListing, Preferences, Site } from '@frametica/contracts';
+import type { Feature, ManagerSnapshot, PluginListing, PluginTarget, Preferences, Site } from '@frametica/contracts';
 import type { Plugin, startRuntime } from '@frametica/core';
-import { errorText } from '../shared/errors';
+import { errorText, LocalizedError } from '../shared/errors';
 import { portableFeature } from './commands';
 import { platformTheme, themeFeature } from './themes';
 import { newer, packageId } from './source';
@@ -19,6 +19,32 @@ export interface CatalogItem {
 }
 
 const official = { id: 'official', name: 'Frametica' };
+const listings = new WeakMap<PluginListing, CatalogItem>();
+function samePackage<T extends Package | Installation | undefined>(a: T, b: T) {
+  return a === b || JSON.stringify(a) === JSON.stringify(b);
+}
+
+export function resolveTarget(catalog: Map<string, CatalogItem>, target: PluginTarget) {
+  if (typeof target === 'string') return { id: target, item: catalog.get(target) };
+  const { id } = target;
+  const item = catalog.get(id);
+  const reviewed = listings.get(target);
+  // Recheck inside the write queue. A refresh from another tab can reuse an ID and version.
+  if (
+    !item ||
+    !reviewed ||
+    item.installed !== reviewed.installed ||
+    item.version !== reviewed.version ||
+    item.origin.url !== reviewed.origin.url ||
+    item.origin.name !== reviewed.origin.name ||
+    !samePackage(item.installation, reviewed.installation) ||
+    !samePackage(item.available, reviewed.available)
+  ) {
+    throw new LocalizedError('This plugin changed. Review its details again.', '插件已变更，请重新查看详情并确认。');
+  }
+  return { id, item };
+}
+
 const cache = new WeakMap<Package, Feature>();
 function fromPackage(origin: Origin, pkg: Package) {
   let feature = cache.get(pkg);
@@ -158,7 +184,7 @@ export function snapshot(
     const { plugins: modules, ...metadata } = feature;
     const status = modules.map((plugin) => runtime?.status(plugin));
     const update = available && installed ? available : undefined;
-    plugins.push({
+    const listing: PluginListing = {
       ...metadata,
       installed,
       builtin,
@@ -182,7 +208,9 @@ export function snapshot(
       updateVersion: update?.version,
       updatePermissions: update ? fromPackage(origin, update).permissions : undefined,
       canRollback: !!installation?.previous,
-    });
+    };
+    listings.set(listing, item);
+    plugins.push(listing);
   }
   const defaultTheme = platformTheme[site];
   return {

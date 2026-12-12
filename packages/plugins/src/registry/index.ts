@@ -3,6 +3,7 @@ import type {
   Feature,
   ManagerSnapshot,
   PluginManager,
+  PluginTarget,
   Preferences,
   PreferencesService,
   Site,
@@ -14,7 +15,7 @@ import { normalizePreferences, record } from '../preferences';
 import { LocalizedError } from '../shared/errors';
 import { exportBackup, restoreBackup } from './backup';
 import { retainCommandKeys, versionChange } from './migration';
-import { createCatalog, plan, snapshot } from './catalog';
+import { createCatalog, plan, resolveTarget, snapshot } from './catalog';
 import { platformTheme, themeCatalog } from './themes';
 import { loadSource, packageId, personal, personalTheme, readLibrary } from './source';
 import type { Library, Source } from './source';
@@ -164,9 +165,9 @@ export function startPlatform({ site, version, services, features, stored, write
       sourceErrors.delete(id);
       return { library: { ...current.library, sources } };
     });
-  const upgrade = (id: string, rollback: boolean) =>
+  const upgrade = (target: PluginTarget, rollback: boolean) =>
     commit(() => {
-      const item = current.catalog.get(id);
+      const { id, item } = resolveTarget(current.catalog, target);
       const found = item?.installation;
       const pkg = rollback ? found?.previous : item?.available;
       if (!found || !pkg) throw new Error('No matching version.');
@@ -178,11 +179,11 @@ export function startPlatform({ site, version, services, features, stored, write
   const manager: PluginManager = {
     get: () => currentSnapshot,
     watch: managerChanged.watch,
-    async saveTheme(label, theme, id) {
+    async saveTheme(label, theme, target) {
       let saved = '';
       await commit(() => {
-        const existing = id === undefined ? undefined : current.catalog.get(id)?.installation;
-        if (id !== undefined && existing?.origin.id !== personal.id) throw new Error('Not a personal theme.');
+        const existing = target === undefined ? undefined : resolveTarget(current.catalog, target).item?.installation;
+        if (target !== undefined && existing?.origin.id !== personal.id) throw new Error('Not a personal theme.');
         const pkg = personalTheme(label, theme, site, existing?.pkg);
         saved = packageId(personal, pkg);
         const installation = { origin: personal, pkg, previous: existing?.pkg };
@@ -227,9 +228,9 @@ export function startPlatform({ site, version, services, features, stored, write
     },
     enableSource: (id, enabled) => editSource(id, (item) => ({ ...item, enabled })),
     removeSource: (id) => editSource(id, () => undefined),
-    install: (id) =>
+    install: (target) =>
       commit(() => {
-        const item = current.catalog.get(id);
+        const { id, item } = resolveTarget(current.catalog, target);
         if (!item || item.installed || !item.sites.includes(site)) throw new Error('Plugin unavailable.');
         const library = current.library;
         const installations = item.available
@@ -241,9 +242,9 @@ export function startPlatform({ site, version, services, features, stored, write
           check: id,
         };
       }),
-    uninstall: (id) =>
+    uninstall: (target) =>
       commit(() => {
-        const item = current.catalog.get(id);
+        const { id, item } = resolveTarget(current.catalog, target);
         if (!item?.installed || item.builtin) throw new Error('Cannot remove this plugin.');
         const installations = current.library.installations.filter(
           (entry) => packageId(entry.origin, entry.pkg) !== id,
@@ -253,8 +254,8 @@ export function startPlatform({ site, version, services, features, stored, write
         const retained = retainCommandKeys(current.settings, installations);
         return { settings: { enabled, ...retained }, library: { ...current.library, installations } };
       }),
-    update: (id) => upgrade(id, false),
-    rollback: (id) => upgrade(id, true),
+    update: (target) => upgrade(target, false),
+    rollback: (target) => upgrade(target, true),
     exportSettings: () => exportBackup(site, current.settings, current.library.installations),
     importSettings: (json) =>
       commit(() => {
