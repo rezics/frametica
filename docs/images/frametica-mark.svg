@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 164 164" width="164" height="164" role="img" aria-labelledby="title">
+  <title id="title">Frametica</title>
+  <defs>
+    <linearGradient id="coral" x2=".7" y2="1">
+      <stop stop-color="#ff855e"/>
+      <stop offset="1" stop-color="#ff285f"/>
+    </linearGradient>
+  </defs>
+  <rect width="164" height="164" rx="48" fill="url(#coral)"/>
+  <path fill="white" transform="translate(54 32) skewX(-11)" d="M0 100V27C0 9 10 0 28 0H83L77 20H34Q25 20 25 30V41H65L59 62H25V100Z"/>
+</svg>

@@ -26,7 +26,6 @@ import {
   Menu,
   Palette,
   Rss,
-  ScanLine,
   X,
 } from 'lucide-react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -254,7 +253,12 @@ function Settings({ settings, shortcutRegistry, manager, tools, info, portal, cl
             >
               <div className="fm-brand">
                 <span className="fm-mark">
-                  <ScanLine size={18} aria-hidden="true" />
+                  <svg width="18" height="18" viewBox="-24 -2 104 104" fill="currentColor" aria-hidden="true">
+                    <path
+                      transform="skewX(-11)"
+                      d="M0 100V27C0 9 10 0 28 0H83L77 20H34Q25 20 25 30V41H65L59 62H25V100Z"
+                    />
+                  </svg>
                 </span>
                 Frametica
               </div>
