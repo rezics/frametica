@@ -149,6 +149,79 @@ async function inject(page) {
 }
 const item = (page, id) => page.evaluate((key) => window.api.manager.get().plugins.find((p) => p.id === key), id);
 
+test('incomplete, malformed and unrelated settings backups fail before writing or touching live plugins', async ({
+  page,
+}) => {
+  await prepare(page);
+  const valid = await page.evaluate(async () => {
+    const { manager, prefs } = window.api;
+    await manager.install('configurable');
+    await prefs.setOptions('configurable', { value: 4 });
+    return JSON.parse(manager.exportSettings());
+  });
+  const before = await page.evaluate((name) => [localStorage.getItem(name), window.activationLog], key);
+  const invalid = (changes) => ({ ...valid, settings: { ...valid.settings, ...changes } });
+  for (const backup of [
+    '{',
+    { ...valid, site: 'bilibili' },
+    invalid({ enabled: [] }),
+    invalid({ options: {} }),
+    invalid({ options: { ...valid.settings.options, configurable: [{}] } }),
+    invalid({ appearance: {} }),
+    invalid({ shortcuts: { bad: { enabled: true, bindings: [{}] } } }),
+    invalid({ speedPresets: '1.5' }),
+  ]) {
+    await expect(
+      page.evaluate((json) => window.api.manager.importSettings(json), JSON.stringify(backup)),
+    ).rejects.toThrow('complete Frametica');
+  }
+  await expect(page.evaluate(() => window.api.manager.importSettings('{broken'))).rejects.toThrow('complete Frametica');
+  expect(await page.evaluate((name) => [localStorage.getItem(name), window.activationLog], key)).toEqual(before);
+});
+
+test('restoring a backup preserves later plugins and commands with a new meaning', async ({ page }) => {
+  const release = (version, action, value) =>
+    catalog({ ...pkg, version, theme: undefined, commands: [{ id: 'play', label: 'Play', action, value }] });
+  let index = release('1.0.0', 'rate', 1.25);
+  await page.route(sourceUrl, (route) =>
+    route.fulfill({ json: index, headers: { 'access-control-allow-origin': '*' } }),
+  );
+  await prepare(page);
+  const [first, second] = await page.evaluate(async (url) => {
+    const { manager, prefs } = window.api;
+    const first = manager.exportSettings();
+    await manager.addSource(url);
+    await manager.install('lab/cobalt');
+    await prefs.setOptions('lab/cobalt', { play: 1.8 });
+    await prefs.update({
+      shortcuts: { 'lab/cobalt/play': { enabled: true, bindings: [{ enabled: true, key: 'x' }] } },
+    });
+    return [first, manager.exportSettings()];
+  }, sourceUrl);
+  index = release('1.1.0', 'seek', 10);
+  await page.evaluate(async () => {
+    const { manager, prefs } = window.api;
+    await manager.refreshSource('lab');
+    await manager.update('lab/cobalt');
+    await prefs.setOptions('lab/cobalt', { play: 40 });
+    await prefs.update({
+      shortcuts: { 'lab/cobalt/play': { enabled: true, bindings: [{ enabled: true, key: 'y' }] } },
+    });
+    await manager.install('configurable');
+    await prefs.setOptions('configurable', { value: 4 });
+  });
+  for (const backup of [first, second]) {
+    const restored = await page.evaluate(async (file) => {
+      await window.api.manager.importSettings(file);
+      return window.api.prefs.get();
+    }, backup);
+    expect(restored.enabled.configurable).toBe(true);
+    expect(restored.options.configurable.value).toBe(4);
+    expect(restored.options['lab/cobalt'].play).toBe(40);
+    expect(restored.shortcuts['lab/cobalt/play'].bindings[0].key).toBe('y');
+  }
+});
+
 test('userscript subscriptions consume remote changes once and detach when disposed', async ({ page }) => {
   await page.addInitScript(() => {
     window.writes = 0;

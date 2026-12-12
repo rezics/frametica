@@ -11,6 +11,7 @@ import { definePlugin, notifications, startRuntime } from '@frametica/core';
 import type { Plugin } from '@frametica/core';
 import { setAppearance } from '@frametica/ui/surface';
 import { normalizePreferences, record } from '../preferences';
+import { exportBackup, restoreBackup } from './backup';
 import { retainCommandKeys, versionChange } from './migration';
 import { createCatalog, plan, snapshot } from './catalog';
 import { platformTheme, themeCatalog } from './themes';
@@ -250,32 +251,11 @@ export function startPlatform({ site, version, services, features, stored, write
       }),
     update: (id) => upgrade(id, false),
     rollback: (id) => upgrade(id, true),
-    exportSettings: () =>
-      JSON.stringify({ format: 'frametica.settings.v1', site, settings: current.settings }, null, 2),
+    exportSettings: () => exportBackup(site, current.settings, current.library.installations),
     importSettings: (json) =>
       commit(() => {
-        const input = record(JSON.parse(json));
-        const settings = record(input.settings);
-        if (
-          input.format !== 'frametica.settings.v1' ||
-          input.site !== site ||
-          !settings.enabled ||
-          !settings.options ||
-          !settings.appearance
-        )
-          throw new Error('Choose a Frametica settings backup for this edition.');
-        const normalized = normalizePreferences(
-          settings,
-          site,
-          [...current.catalog.values()].filter((item) => item.installed).map((item) => item.feature),
-        );
-        const enabled = { ...current.settings.enabled };
-        for (const id of Object.keys(enabled)) {
-          if (Object.hasOwn(record(settings.enabled), id)) enabled[id] = normalized.enabled[id]!;
-        }
-        return {
-          settings: { ...normalized, ...retainCommandKeys(normalized, current.library.installations), enabled },
-        };
+        const installed = [...current.catalog.values()].filter((item) => item.installed).map((item) => item.feature);
+        return { settings: restoreBackup(json, site, current.settings, installed, current.library.installations) };
       }),
   };
   const base = [
