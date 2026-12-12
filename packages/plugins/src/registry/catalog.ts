@@ -115,15 +115,24 @@ export function plan(catalog: Map<string, CatalogItem>, settings: Preferences, s
     const dependency = item.feature.dependencies?.find((dep) => !enabled(dep));
     visiting.delete(id);
     if (!dependency) return true;
-    const dep = catalog.get(dependency)?.feature;
-    reasons.set(
-      id,
-      (zh ? '需要启用 ' : 'Requires ') + (zh ? (dep?.zh?.label ?? dep?.label) : (dep?.label ?? dependency)),
-    );
+    const dep = catalog.get(dependency);
+    const label = (zh ? dep?.feature.zh?.label : undefined) ?? dep?.feature.label ?? dependency;
+    const action = dep?.installed ? (zh ? '需要启用 ' : 'Requires ') : zh ? '需要安装 ' : 'Requires installation of ';
+    reasons.set(id, action + label);
     return false;
   }
+  // Keep a disabled provider in the graph while an installed consumer references it.
+  // This validates the capability wiring without installing the dependency or running its code.
+  const included = new Set<string>();
+  function include(id: string) {
+    const item = catalog.get(id);
+    if (!item || included.has(id)) return;
+    included.add(id);
+    item.feature.dependencies?.forEach(include);
+  }
+  for (const [id, item] of catalog) if (item.installed) include(id);
   for (const [id, item] of catalog) {
-    if (!item.installed) continue;
+    if (!included.has(id)) continue;
     const run = enabled(id);
     for (const plugin of item.feature.plugins) {
       plugins.push(plugin);

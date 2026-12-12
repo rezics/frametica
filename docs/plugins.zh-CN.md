@@ -51,6 +51,8 @@ export const features = [
 
 `requires` 列出实现需要的类型化服务。引用 [contracts](../packages/contracts/src/index.ts) 导出的同一个令牌，再通过 `ctx.get(token)` 取得服务。`defineFeature` 已声明 `preferences`。使用 `watchPlayer(ctx, setup)` 前，请从 `@frametica/contracts` 导入 `players`，并声明 `requires: [players]`。
 
+当服务由另一个可选插件提供时，同时在 `dependencies` 声明提供者的功能 ID，在 `requires` 声明服务令牌。用户可以先安装使用服务的插件。它会等待提供者安装并启用，卸载提供者时也会自动暂停。
+
 - 将窗口监听器绑定到 `ctx.signal`。通过 `ctx.onDispose` 注销工具、快捷键、计时器和观察器，恢复被改动的站点状态。
 - `watchPlayer` 在切换播放器、视频或分 P 时终止上一次的局部信号。将播放器事件和请求绑定到 `setup(player, signal)` 的第二个参数。异步操作返回后先检查 `signal.aborted`，避免上一集的字幕或封面污染当前页面。
 - 底层服务可使用 [definePlugin](../packages/core/src/index.ts) 声明 `provides`，在同步启动阶段逐个调用 `ctx.provide`。运行时按依赖顺序启动，按相反顺序清理。重复 ID、重复提供服务、缺失服务或循环依赖会使依赖图校验失败。

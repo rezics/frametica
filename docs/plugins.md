@@ -51,6 +51,8 @@ Declare user-facing feature IDs in `dependencies`. Share cards, for example, req
 
 Use `requires` for typed capabilities. Import the original token from [contracts](../packages/contracts/src/index.ts), then call `ctx.get(token)`. The SDK already declares `preferences`. Before calling `watchPlayer(ctx, setup)`, import `players` from `@frametica/contracts` and specify `requires: [players]`.
 
+For a service supplied by another optional plugin, declare the provider's feature ID in `dependencies` and its capability token in `requires`. Users can install the consumer first. It waits for the provider to be installed and enabled, and stops if the provider is removed.
+
 - Attach listeners with `ctx.signal`. Register cleanup for quick tools, shortcuts, timers and observers with `ctx.onDispose`. Restore any site state you changed.
 - `watchPlayer` aborts the previous media scope when the player, video or part changes. Use the second argument of `setup(player, signal)` for media-specific requests and events. Check `signal.aborted` before applying asynchronous results.
 - Lower-level services use [definePlugin](../packages/core/src/index.ts). Declare tokens in `provides` and register each once with `ctx.provide` during synchronous activation. The runtime starts providers before consumers and disposes in reverse order. Graph validation rejects duplicate IDs, duplicate providers, missing capabilities and cycles.

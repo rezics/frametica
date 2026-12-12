@@ -108,7 +108,26 @@ test.beforeAll(async () => {
       import preset from './presets/default';
       import { runUserscript } from './host';
       import { pluginManager } from '@frametica/contracts';
+      import { capability } from '@frametica/core';
       import { defineFeature, numberField } from '@frametica/plugins/sdk';
+      const optionalService=capability('optional-service');
+      const provider={
+        id:'provider',label:'Service',description:'fixture',group:'tools',optional:true,defaultEnabled:false,
+        plugins:[{id:'service',provides:[optionalService],activate(ctx){
+          window.branch??=[];
+          window.branch.push('start provider');
+          ctx.provide(optionalService,'start consumer');
+          ctx.onDispose(()=>window.branch.push('stop provider'));
+        }}]
+      };
+      const consumer=defineFeature({
+        id:'consumer',label:'Consumer',description:'fixture',group:'tools',
+        dependencies:['provider'], requires:[optionalService],
+        activate(ctx){
+          window.branch.push(ctx.get(optionalService));
+          ctx.onDispose(()=>window.branch.push('stop consumer'));
+        }
+      });
       const configurable=defineFeature({
         id:'configurable',label:'Configurable',description:'fixture',group:'tools',requires:[pluginManager],
         settings:{value:numberField('Value','值',1,1,5)},
@@ -121,7 +140,7 @@ test.beforeAll(async () => {
       });
       const failing={id:'broken',label:'Broken',description:'fixture',group:'tools',defaultEnabled:true,
         plugins:[{id:'broken',activate(){throw new Error('fixture failure')}}]};
-      window.ready=runUserscript({...preset,features:[...preset.features,failing,configurable]},'1.0.0').then(api=>{window.api=api});
+      window.ready=runUserscript({...preset,features:[...preset.features,failing,configurable,consumer,provider]},'1.0.0').then(api=>{window.api=api});
     `,
     },
     bundle: true,
@@ -148,6 +167,36 @@ async function inject(page) {
   await page.evaluate(() => window.ready);
 }
 const item = (page, id) => page.evaluate((key) => window.api.manager.get().plugins.find((p) => p.id === key), id);
+
+test('optional providers can be installed after their consumers and removed independently across reloads', async ({
+  page,
+}) => {
+  await prepare(page);
+  await page.evaluate(() => window.api.manager.install('consumer'));
+  expect(await item(page, 'consumer')).toMatchObject({
+    installed: true,
+    status: 'blocked',
+    reason: 'Requires installation of Service',
+  });
+  expect((await item(page, 'provider')).installed).toBe(false);
+  expect(await page.evaluate(() => window.branch)).toBeUndefined();
+  await page.evaluate(() => window.api.manager.install('provider'));
+  expect((await item(page, 'consumer')).status).toBe('active');
+  await page.evaluate(() => window.api.manager.uninstall('provider'));
+  expect((await item(page, 'consumer')).status).toBe('blocked');
+  expect(await page.evaluate(() => window.branch)).toEqual([
+    'start provider',
+    'start consumer',
+    'stop consumer',
+    'stop provider',
+  ]);
+  await page.reload();
+  await inject(page);
+  expect((await item(page, 'consumer')).status).toBe('blocked');
+  expect((await item(page, 'playback-speed')).status).toBe('active');
+  await page.evaluate(() => window.api.manager.install('provider'));
+  expect(await page.evaluate(() => window.branch)).toEqual(['start provider', 'start consumer']);
+});
 
 test('incomplete, malformed and unrelated settings backups fail before writing or touching live plugins', async ({
   page,
