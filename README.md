@@ -1,28 +1,44 @@
-# Frametica
+<h1 align="center">
+  <img src="docs/images/frametica.svg" width="100%" alt="Frametica">
+</h1>
 
-[English](README.md) · [简体中文](README.zh-CN.md) · [Plugin development guide](docs/plugins.md)
+<p align="center">
+  <a href="https://github.com/rezics/frametica/releases"><img src="https://img.shields.io/github/v/release/rezics/frametica?logo=github&amp;label=&amp;labelColor=202438&amp;color=2864b7" alt="Latest stable release"></a>
+  <a href="https://www.tampermonkey.net/"><img src="https://img.shields.io/badge/Tampermonkey-202438?logo=tampermonkey&amp;logoColor=white" alt="Tampermonkey"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/AGPL--3.0--only-c62f5e" alt="License AGPL-3.0-only"></a>
+</p>
 
-Frametica adds playback and capture tools to desktop YouTube, Bilibili, and other HTML5 video sites. Choose extra features and themes in the built-in plugin manager.
+<p align="center">
+  <strong>Playback controls, screenshots and plugins</strong><br>
+  A userscript for YouTube, Bilibili and other HTML5 video sites.
+</p>
 
-[GitHub source](https://github.com/rezics/frametica) · [Releases](https://github.com/rezics/frametica/releases) · [Report an issue](https://github.com/rezics/frametica/issues)
-
-| YouTube · Dark                                                                         | Bilibili · Light                                                                          |
-| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| ![YouTube installed plugins and native speed options](docs/images/youtube-manager.png) | ![The Bilibili plugin library and speed memory options](docs/images/bilibili-library.png) |
+<p align="center">
+  <a href="README.zh-CN.md">简体中文</a> ·
+  <a href="#install">Install</a> ·
+  <a href="docs/plugins.md">Plugin guide</a> ·
+  <a href="https://github.com/rezics/frametica/issues">Issues</a>
+</p>
 
 ## Install
 
-Install [Tampermonkey](https://www.tampermonkey.net/) on desktop. Choose a script below, confirm installation, and refresh the site. All three editions can run side by side and keep separate settings.
+Install [Tampermonkey](https://www.tampermonkey.net/) in your desktop browser. Choose an edition, confirm installation and refresh the page. All three editions can run side by side with separate settings.
 
-| Edition  | Scope                                                                               | Stable release                                                                                                  |
-| -------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| YouTube  | Desktop watch pages on `www.youtube.com`                                            | [Install for YouTube](https://github.com/rezics/frametica/releases/latest/download/frametica.youtube.user.js)   |
-| Bilibili | `www.bilibili.com`, `t.bilibili.com`, `space.bilibili.com`, and `live.bilibili.com` | [Install for Bilibili](https://github.com/rezics/frametica/releases/latest/download/frametica.bilibili.user.js) |
-| General  | Other HTTP(S) pages with HTML5 video, excluding the HTTPS hosts above               | [Install Frametica](https://github.com/rezics/frametica/releases/latest/download/frametica.user.js)             |
+> [!NOTE]
+> **Bilibili and the plugin manager require v0.4.0 or later.** If the [latest release](https://github.com/rezics/frametica/releases/latest) is still v0.3.x, [build from source](#build-from-source). When upgrading, update the general script too so it leaves Bilibili pages to the Bilibili edition.
 
-These links follow the latest stable release. The Bilibili edition and new plugin manager require 0.4.0 or later. If that release is pending, [build from source](#build-from-source) and import the files. When upgrading, update the general script too so an older copy won't take over Bilibili pages.
+| Install                                                                                                           | Where it runs                                                                      |
+| ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| [**YouTube**](https://github.com/rezics/frametica/releases/latest/download/frametica.youtube.user.js)             | Desktop watch pages on `www.youtube.com`                                           |
+| [**Bilibili**](https://github.com/rezics/frametica/releases/latest/download/frametica.bilibili.user.js) · v0.4.0+ | `www.bilibili.com`, `t.bilibili.com`, `space.bilibili.com` and `live.bilibili.com` |
+| [**General**](https://github.com/rezics/frametica/releases/latest/download/frametica.user.js)                     | Other HTTP(S) pages with HTML5 video, excluding the HTTPS hosts above              |
 
 ## First steps
+
+<p align="center">
+  <a href="docs/images/youtube-manager.png"><img src="docs/images/youtube-manager.png" width="49%" alt="YouTube in dark mode · Installed plugins and native speed options"></a>
+  <a href="docs/images/bilibili-library.png"><img src="docs/images/bilibili-library.png" width="49%" alt="Bilibili in light mode · Plugin library and speed memory options"></a>
+</p>
 
 - **Open settings** from the Tampermonkey menu or the quick tools at the edge of a video page. Bilibili also has a settings button on pages without a player. Bilibili starts in Chinese. Choose **外观与工具栏 → English → Save** to switch languages.
 - **Choose features** in **Plugin library**. Search by name or task, review the sites, permissions and defaults, and confirm installation. Installation is immediate. In **Installed**, toggle features, configure options and select **Save**. Optional plugins can be uninstalled.
@@ -36,7 +52,9 @@ All editions include speed controls and a screenshot gallery. Capture a PNG, cop
 
 ### YouTube
 
-Open **Settings → Playback speed → Advanced Mode** in the player to manage custom speeds. In normal view, open **Frametica tools** at the right edge to preview covers, create PNG share cards, search and copy subtitles, or export VTT, SRT or TXT. Press **W** for web fullscreen, **Esc** to exit, or **S** to open **Save to playlist** when available.
+Open **Settings → Playback speed → Advanced Mode** in the player to manage custom speeds. In normal view, open **Frametica tools** at the right edge to preview covers, create PNG share cards, search and copy subtitles, or export VTT, SRT or TXT.
+
+Press <kbd>W</kbd> for web fullscreen, <kbd>Esc</kbd> to exit, or <kbd>S</kbd> to open **Save to playlist** when available.
 
 ### Bilibili
 
@@ -51,7 +69,20 @@ The initial set includes speed, screenshots, cover previews, subtitle search and
 | Library                      | Open native favorites and Watch Later controls, redirect queued items to regular watch pages and control how related links open                                                                        |
 | Live                         | Simplify chat and gift panels, change background volume, prefer an available quality or mode, and mute or pause homepage previews                                                                      |
 
-Use **Shift + ↑ / ↓** to change speed, **W** for web fullscreen and **Esc** to exit. With their respective plugins installed, **Alt + M** toggles the mini player, **Alt + ↑ / ↓** switches parts, **Alt + B / C / W** toggles danmaku, subtitles or wide mode, and **Alt + 0** returns to the start. Enter a BV, av or UID identifier in the top search box and press **Alt + Enter** for a direct link.
+Use <kbd>Shift</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd> to change speed, <kbd>W</kbd> for web fullscreen and <kbd>Esc</kbd> to exit.
+
+<details>
+<summary>More shortcuts with optional plugins</summary>
+
+| Shortcut                                                    | Action                                                          |
+| ----------------------------------------------------------- | --------------------------------------------------------------- |
+| <kbd>Alt</kbd> + <kbd>M</kbd>                               | Toggle the mini player                                          |
+| <kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd>                | Switch parts                                                    |
+| <kbd>Alt</kbd> + <kbd>B</kbd> / <kbd>C</kbd> / <kbd>W</kbd> | Toggle danmaku, subtitles or wide mode, respectively            |
+| <kbd>Alt</kbd> + <kbd>0</kbd>                               | Return to the start                                             |
+| <kbd>Alt</kbd> + <kbd>Enter</kbd>                           | Open the BV, av or UID identifier entered in the top search box |
+
+</details>
 
 ## Sources and backups
 
@@ -88,6 +119,6 @@ The [plugin development guide](docs/plugins.md) covers manifests, runtime lifecy
 
 Push a `vX.Y.Z` tag matching `package.json`. [GitHub Actions](.github/workflows/release.yml) runs checks, builds all three scripts, and uploads them to one GitHub Release. Tampermonkey checks for updates on its configured schedule.
 
-Frametica is licensed under [AGPL-3.0-only](LICENSE). If you distribute a built script, provide the corresponding source and build scripts or link to them. When building a release yourself, use `FRAMETICA_SOURCE_URL` for the matching source and `FRAMETICA_UPDATE_BASE_URL` for the directory hosting updates.
+[Frametica](https://github.com/rezics/frametica) is licensed under [AGPL-3.0-only](LICENSE). If you distribute a built script, provide the corresponding source and build scripts or link to them. When building a release yourself, use `FRAMETICA_SOURCE_URL` for the matching source and `FRAMETICA_UPDATE_BASE_URL` for the directory hosting updates.
 
 The manager and Bilibili feature set draw on [Bilibili Evolved](https://github.com/the1812/Bilibili-Evolved/blob/5015359/src/components/settings-panel/SettingsContainer.vue). The bundled scripts include license notices for [Lucide](licenses/lucide.txt), [shadcn/ui](licenses/shadcn.txt), and [other UI dependencies](licenses/ui-dependencies.txt).

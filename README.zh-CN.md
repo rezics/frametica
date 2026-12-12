@@ -1,28 +1,44 @@
-# Frametica
+<h1 align="center">
+  <img src="docs/images/frametica.svg" width="100%" alt="Frametica">
+</h1>
 
-[English](README.md) · [简体中文](README.zh-CN.md) · [插件开发指南](docs/plugins.zh-CN.md)
+<p align="center">
+  <a href="https://github.com/rezics/frametica/releases"><img src="https://img.shields.io/github/v/release/rezics/frametica?logo=github&amp;label=&amp;labelColor=202438&amp;color=2864b7" alt="最新正式版"></a>
+  <a href="https://www.tampermonkey.net/"><img src="https://img.shields.io/badge/Tampermonkey-202438?logo=tampermonkey&amp;logoColor=white" alt="Tampermonkey（油猴）"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/AGPL--3.0--only-c62f5e" alt="AGPL-3.0-only 许可证"></a>
+</p>
 
-Frametica 是面向哔哩哔哩、YouTube 和一般 HTML5 视频的浏览器用户脚本。常用工具直接出现在播放器旁，其他功能和主题可在插件库按需安装。
+<p align="center">
+  <strong>调节倍速，截取画面，按需安装插件</strong><br>
+  适用于哔哩哔哩、YouTube 等视频站点的油猴脚本。
+</p>
 
-[GitHub 源码](https://github.com/rezics/frametica) · [版本与更新记录](https://github.com/rezics/frametica/releases) · [反馈问题](https://github.com/rezics/frametica/issues)
-
-| 哔哩哔哩 · 浅色插件库                                             | YouTube · 深色管理面板                                               |
-| ----------------------------------------------------------------- | -------------------------------------------------------------------- |
-| ![哔哩哔哩插件库和记忆倍速选项](docs/images/bilibili-library.png) | ![YouTube 已安装插件和原生倍速选项](docs/images/youtube-manager.png) |
+<p align="center">
+  <a href="README.md">English</a> ·
+  <a href="#安装">安装</a> ·
+  <a href="docs/plugins.zh-CN.md">插件开发</a> ·
+  <a href="https://github.com/rezics/frametica/issues">反馈问题</a>
+</p>
 
 ## 安装
 
-先在桌面浏览器安装 [Tampermonkey（油猴）](https://www.tampermonkey.net/)。从下表选择脚本，在油猴中确认安装，然后刷新对应页面。三个版本可共存，各自保存设置。
+先在桌面浏览器安装 [Tampermonkey（油猴）](https://www.tampermonkey.net/)。从下表选择版本，在油猴中确认安装，然后刷新页面。三个版本可共存，各自保存设置。
 
-| 版本     | 适用范围                                                                        | 正式版安装链接                                                                                        |
-| -------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| 哔哩哔哩 | `www.bilibili.com`、`t.bilibili.com`、`space.bilibili.com`、`live.bilibili.com` | [哔哩哔哩版](https://github.com/rezics/frametica/releases/latest/download/frametica.bilibili.user.js) |
-| YouTube  | 桌面版 `www.youtube.com` 的视频播放页                                           | [YouTube 版](https://github.com/rezics/frametica/releases/latest/download/frametica.youtube.user.js)  |
-| 通用     | 其他 HTTP(S) 页面上的 HTML5 视频，排除上述站点的 HTTPS 页面                     | [通用版](https://github.com/rezics/frametica/releases/latest/download/frametica.user.js)              |
+> [!NOTE]
+> **哔哩哔哩版和插件管理面板需要 v0.4.0 或更高版本。** 如果[最新正式版](https://github.com/rezics/frametica/releases/latest)仍是 v0.3.x，请先[从源码构建](#从源码构建)。升级时请一并更新通用版，避免旧版抢先接管 B 站页面。
 
-链接指向最新正式版。哔哩哔哩版和新版插件管理面板从 0.4.0 开始提供。若尚未发布，请[从源码构建](#从源码构建)后导入本地文件。从旧版升级时请一并更新通用版，以免它抢先接管 B 站页面。
+| 点击安装                                                                                                            | 适用范围                                                                        |
+| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| [**哔哩哔哩版**](https://github.com/rezics/frametica/releases/latest/download/frametica.bilibili.user.js) · v0.4.0+ | `www.bilibili.com`、`t.bilibili.com`、`space.bilibili.com`、`live.bilibili.com` |
+| [**YouTube 版**](https://github.com/rezics/frametica/releases/latest/download/frametica.youtube.user.js)            | 桌面版 `www.youtube.com` 的视频播放页                                           |
+| [**通用版**](https://github.com/rezics/frametica/releases/latest/download/frametica.user.js)                        | 其他 HTTP(S) 页面上的 HTML5 视频，排除上述站点的 HTTPS 页面                     |
 
 ## 第一次使用
+
+<p align="center">
+  <a href="docs/images/bilibili-library.png"><img src="docs/images/bilibili-library.png" width="49%" alt="哔哩哔哩浅色插件库与记忆倍速选项"></a>
+  <a href="docs/images/youtube-manager.png"><img src="docs/images/youtube-manager.png" width="49%" alt="YouTube 深色管理面板与原生倍速选项"></a>
+</p>
 
 - **打开管理面板**。从油猴菜单进入 **Frametica 设置** 或 **Frametica settings**。也可以展开播放页边缘的快捷工具栏。B 站没有视频的页面也有设置入口。
 - **选择插件**。在 **插件库** 里搜索名称或用途，查看适用站点、权限和默认选项，点击 **安装** 并确认。安装立即生效。在 **已安装** 中可切换开关、调整选项或卸载可选插件。修改选项后点击 **保存**。
@@ -49,11 +65,26 @@ B 站版默认使用简体中文，YouTube 和通用版默认使用英文。英�
 | 收藏与稍后再看   | 调用站内收藏和稍后再看入口、跳转普通播放页、选择推荐视频的打开方式                                                            |
 | 直播             | 精简礼物和通知、设置前后台音量、默认模式与画质、静音或暂停首页预览                                                            |
 
-默认用 **Shift + ↑ / ↓** 调速，**W** 切换网页全屏，**Esc** 退出。安装相应插件后，**Alt + M** 切换迷你播放器，**Alt + ↑ / ↓** 切换分 P，**Alt + B / C / W** 分别切换弹幕、字幕、宽屏，**Alt + 0** 回到开头。在顶栏输入 BV、av、UID 等编号后按 **Alt + Enter** 可直达。
+默认用 <kbd>Shift</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd> 调速，<kbd>W</kbd> 切换网页全屏，<kbd>Esc</kbd> 退出。
+
+<details>
+<summary>展开查看可选插件的快捷键</summary>
+
+| 快捷键                                                      | 操作                                            |
+| ----------------------------------------------------------- | ----------------------------------------------- |
+| <kbd>Alt</kbd> + <kbd>M</kbd>                               | 切换迷你播放器                                  |
+| <kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd>                | 切换分 P                                        |
+| <kbd>Alt</kbd> + <kbd>B</kbd> / <kbd>C</kbd> / <kbd>W</kbd> | 分别切换弹幕、字幕、宽屏                        |
+| <kbd>Alt</kbd> + <kbd>0</kbd>                               | 回到开头                                        |
+| <kbd>Alt</kbd> + <kbd>Enter</kbd>                           | 直达顶栏搜索框中输入的 BV、av 或 UID 对应的页面 |
+
+</details>
 
 ### YouTube
 
-在播放器的 **Settings → Playback speed → Advanced Mode** 管理自定义倍速。在普通观看模式展开右侧 **Frametica tools**，可查看封面、生成 PNG 分享卡片、搜索和复制字幕或导出 VTT、SRT、TXT。**W** 切换网页全屏，**Esc** 退出，**S** 打开站内可用的 **Save to playlist**。
+在播放器的 **Settings → Playback speed → Advanced Mode** 管理自定义倍速。在普通观看模式展开右侧 **Frametica tools**，可查看封面、生成 PNG 分享卡片、搜索和复制字幕或导出 VTT、SRT、TXT。
+
+用 <kbd>W</kbd> 切换网页全屏，<kbd>Esc</kbd> 退出，<kbd>S</kbd> 打开站内可用的 **Save to playlist**。
 
 ## 订阅源和备份
 
@@ -90,6 +121,6 @@ pnpm build
 
 推送与 `package.json` 版本一致的 `vX.Y.Z` 标签后，[GitHub Actions](.github/workflows/release.yml) 会执行检查和构建，将三个脚本上传到同一个 GitHub Release。正式版由油猴按配置的周期检查更新。
 
-Frametica 使用 [AGPL-3.0-only](LICENSE) 许可。分发脚本时应提供对应源码及构建脚本，或同时提供其链接。自行构建发行版时，可用 `FRAMETICA_SOURCE_URL` 指定对应源码，用 `FRAMETICA_UPDATE_BASE_URL` 指定更新文件所在目录。
+[Frametica](https://github.com/rezics/frametica) 使用 [AGPL-3.0-only](LICENSE) 许可。分发脚本时应提供对应源码及构建脚本，或同时提供其链接。自行构建发行版时，可用 `FRAMETICA_SOURCE_URL` 指定对应源码，用 `FRAMETICA_UPDATE_BASE_URL` 指定更新文件所在目录。
 
 管理面板交互和 B 站功能设计参考了 [Bilibili Evolved](https://github.com/the1812/Bilibili-Evolved/blob/5015359/src/components/settings-panel/SettingsContainer.vue)。发行脚本包含 [Lucide](licenses/lucide.txt)、[shadcn/ui](licenses/shadcn.txt) 和[其他 UI 依赖](licenses/ui-dependencies.txt)的许可声明。

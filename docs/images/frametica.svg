@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-labelledby="title">
+  <title id="title">Frametica</title>
+  <defs>
+    <clipPath id="banner">
+      <rect width="1200" height="320" rx="28"/>
+    </clipPath>
+    <radialGradient id="blue">
+      <stop stop-color="#147dcd" stop-opacity=".68"/>
+      <stop offset="1" stop-color="#122054" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="rose">
+      <stop stop-color="#de355e" stop-opacity=".66"/>
+      <stop offset="1" stop-color="#411839" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cool" gradientUnits="userSpaceOnUse" x2="390">
+      <stop stop-color="#82f6ff"/>
+      <stop offset=".42" stop-color="#4ba7ff"/>
+      <stop offset=".8" stop-color="#796efa" stop-opacity=".27"/>
+      <stop offset="1" stop-color="#8665fc" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="warm" gradientUnits="userSpaceOnUse" x2="390">
+      <stop stop-color="#ff956a"/>
+      <stop offset=".42" stop-color="#ff557f"/>
+      <stop offset=".8" stop-color="#f755a1" stop-opacity=".27"/>
+      <stop offset="1" stop-color="#ec51b3" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="play" x2=".7" y2="1">
+      <stop stop-color="#ff9462"/>
+      <stop offset="1" stop-color="#ff326a"/>
+    </linearGradient>
+    <g id="ribbon" fill="none" stroke-width="2.3">
+      <path d="M-30 -80C152 44 20 351 440 315"/>
+      <path d="M-30 -56C144 59 25 347 440 309"/>
+      <path d="M-30 -32C136 74 30 343 440 303"/>
+      <path d="M-30 -8C128 89 35 339 440 297"/>
+      <path d="M-30 16C120 104 40 335 440 291"/>
+      <path d="M-30 40C112 119 45 331 440 285"/>
+      <path d="M-30 64C104 134 50 327 440 279"/>
+      <path d="M-30 88C96 149 55 323 440 273"/>
+      <path d="M-30 112C88 164 60 319 440 267"/>
+      <path d="M-30 136C80 179 65 315 440 261"/>
+      <path d="M-30 160C72 194 70 311 440 255"/>
+      <path d="M-30 184C64 209 75 307 440 249"/>
+      <path d="M-30 208C56 224 80 303 440 243"/>
+      <path d="M-30 232C48 239 85 299 440 237"/>
+    </g>
+  </defs>
+
+  <g clip-path="url(#banner)">
+    <rect width="1200" height="320" fill="#0b0d19"/>
+    <ellipse cx="8" cy="122" rx="425" ry="339" fill="url(#blue)"/>
+    <ellipse cx="1192" cy="198" rx="425" ry="339" fill="url(#rose)"/>
+    <use xlink:href="#ribbon" stroke="url(#cool)"/>
+    <use xlink:href="#ribbon" stroke="url(#warm)" transform="rotate(180 600 160)"/>
+  </g>
+
+  <g id="wordmark" fill="#fff" transform="translate(259 103) scale(1.07)">
+    <g transform="skewX(-11)">
+      <path d="M0 100V27C0 9 10 0 28 0H83L77 20H34Q25 20 25 30V41H54L48 62H25V100Z"/>
+      <path d="M62 100V26H85V40C90 30 98 24 109 25V47C94 46 86 54 86 70V100Z"/>
+      <path id="a" fill-rule="evenodd" d="M168 26H191V100H168V92C163 98 156 102 145 102C125 102 111 86 111 63C111 40 125 24 145 24C156 24 163 28 168 34ZM152 44C142 44 135 52 135 63S142 82 152 82S169 74 169 63S162 44 152 44Z"/>
+      <path d="M200 100V26H223V35C228 28 236 24 245 24C256 24 264 28 268 37C274 29 283 24 294 24C311 24 321 35 321 54V100H297V58C297 49 293 45 286 45C278 45 273 50 273 59V100H249V58C249 49 245 45 238 45C230 45 224 50 224 59V100Z"/>
+      <path fill-rule="evenodd" d="M403 70H350C352 79 358 84 368 84C376 84 381 81 386 76L400 87C392 97 381 102 367 102C343 102 327 86 327 63C327 41 343 24 366 24C391 24 407 43 403 70ZM350 56H381C380 47 375 42 366 42C358 42 352 47 350 56Z"/>
+      <path d="M417 7L441 0V26H460V45H441V72Q441 81 451 81Q456 81 460 79V99Q453 102 443 102C426 102 417 94 417 76V45H407V26H417Z"/>
+      <path d="M468 26H492V100H468Z"/>
+      <path d="M574 46L554 55C551 48 546 44 539 44C529 44 522 52 522 63S529 82 539 82C546 82 551 78 554 71L574 80C567 95 555 102 538 102C515 102 498 85 498 63C498 41 515 24 538 24C555 24 567 31 574 46Z"/>
+      <use xlink:href="#a" x="468"/>
+    </g>
+    <path fill="url(#play)" d="M469-8Q469-15 476-12L495-2Q503 2 495 7L476 17Q469 20 469 13Z"/>
+  </g>
+</svg>
