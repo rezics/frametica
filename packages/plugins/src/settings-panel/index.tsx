@@ -30,6 +30,7 @@ import {
   X,
 } from 'lucide-react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { errorText } from '../shared/errors';
 import { AppearanceSettings } from './appearance';
 import { Catalog, groupNames } from './catalog';
 import { About, Backup, Sources } from './sources';
@@ -136,6 +137,25 @@ function Settings({ settings, shortcutRegistry, manager, tools, info, portal, cl
       if (patch.appearance && JSON.stringify(patch.appearance) === JSON.stringify(saved.appearance)) {
         delete next.appearance;
       }
+      if (patch.options) {
+        const options: Record<string, Record<string, OptionValue>> = {};
+        for (const [id, values] of Object.entries(patch.options)) {
+          const edits = Object.entries(values).filter(([key, value]) => {
+            const original = saved.options[id]?.[key];
+            return typeof original === 'number' ? String(original) !== String(value) : original !== value;
+          });
+          if (edits.length) options[id] = Object.fromEntries(edits);
+        }
+        if (Object.keys(options).length) next.options = options;
+        else delete next.options;
+      }
+      if (patch.shortcuts) {
+        const changes = Object.entries(patch.shortcuts).filter(
+          ([id, value]) => JSON.stringify(saved.shortcuts[id]) !== JSON.stringify(value),
+        );
+        if (changes.length) next.shortcuts = Object.fromEntries(changes);
+        else delete next.shortcuts;
+      }
       return next;
     });
     setMessage(undefined);
@@ -153,7 +173,7 @@ function Settings({ settings, shortcutRegistry, manager, tools, info, portal, cl
       })
       .catch((error: unknown) => {
         setMessage({
-          text: error instanceof Error ? error.message : t('Operation failed.', '操作失败。'),
+          text: errorText(error, language === 'zh'),
           error: true,
         });
       })

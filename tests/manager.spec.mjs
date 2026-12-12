@@ -134,6 +134,31 @@ test('the bundled registry file installs localized study commands and Bilibili t
   await expect(page.locator('[data-frametica-tools]')).toHaveCSS('--fm-brand', '#e54c87');
 });
 
+test('source validation explains invalid input in the selected language without losing the draft', async ({ page }) => {
+  const dialog = await mount(page);
+  await button(dialog, 'Appearance').click();
+  await button(dialog, '简体中文').click();
+  const zh = page.getByRole('dialog', { name: 'Frametica 设置' });
+  await button(zh, '订阅源').click();
+  const input = zh.getByLabel('订阅源地址或 JSON');
+  for (const [value, message] of [
+    ['http://example.test', 'HTTPS 地址'],
+    ['{"id":', 'JSON 格式无效'],
+    [JSON.stringify({ ...source, schemaVersion: 9 }), 'schemaVersion 为 1'],
+    [JSON.stringify({ ...source, plugins: [{ ...source.plugins[0], script: 'alert()' }] }), '不支持可执行代码'],
+    ['https://bad-source.test/index.json', '跨域访问权限'],
+  ]) {
+    await input.fill(value);
+    await button(zh, '添加订阅源').click();
+    await expect(zh.getByRole('alert')).toContainText(message);
+    await expect(input).toHaveValue(value);
+  }
+  await input.fill(JSON.stringify(source));
+  await button(zh, '添加订阅源').click();
+  await expect(button(zh, '浏览 Extra tools')).toBeVisible();
+  await expect(input).toHaveValue('');
+});
+
 test('a settings backup excludes sources and restores saved fields only after confirmation', async ({ page }) => {
   const dialog = await mount(page);
   const toggle = dialog.getByRole('switch', { name: 'Playback speed' });
@@ -157,6 +182,10 @@ test('a settings backup excludes sources and restores saved fields only after co
   await expect(dialog.getByRole('status')).toHaveText('Done.');
   await button(dialog, 'Installed').click();
   await expect(dialog.getByLabel('Speed step')).toHaveValue('0.6');
+  await dialog.getByLabel('Speed step').fill('0.5');
+  await expect(button(dialog, 'Save')).toBeVisible();
+  await dialog.getByLabel('Speed step').fill('0.6');
+  await expect(button(dialog, 'Save')).toHaveCount(0);
   await dialog.getByLabel('Speed step').fill('8');
   await button(dialog, 'Tools').click();
   await button(dialog, 'Save').click();

@@ -11,6 +11,7 @@ import { definePlugin, notifications, startRuntime } from '@frametica/core';
 import type { Plugin } from '@frametica/core';
 import { setAppearance } from '@frametica/ui/surface';
 import { normalizePreferences, record } from '../preferences';
+import { LocalizedError } from '../shared/errors';
 import { exportBackup, restoreBackup } from './backup';
 import { retainCommandKeys, versionChange } from './migration';
 import { createCatalog, plan, snapshot } from './catalog';
@@ -34,7 +35,7 @@ function message(error: unknown) {
 export function startPlatform({ site, version, services, features, stored, write }: Config) {
   const native = [...features, ...themeCatalog(site)];
   const errors: string[] = [];
-  const sourceErrors = new Map<string, string>();
+  const sourceErrors = new Map<string, unknown>();
   const report = (error: string) => {
     if (errors.length >= 30) errors.shift();
     errors.push(error.slice(0, 400));
@@ -197,11 +198,14 @@ export function startPlatform({ site, version, services, features, stored, write
       const next = await loadSource(input);
       await commit(() => {
         const { sources, installations } = current.library;
-        if (sources.length >= 24) throw new Error('Too many sources.');
+        if (sources.length >= 24) throw new LocalizedError('Too many sources.', '最多可添加 24 个订阅源。');
         if (sources.some((entry) => entry.id === next.id || (next.url && entry.url === next.url)))
-          throw new Error('This source already exists.');
+          throw new LocalizedError('This source already exists.', '该订阅源已存在。');
         if (installations.some(({ origin }) => origin.id === next.id && origin.url !== next.url))
-          throw new Error('Source ID belongs to an installed plugin.');
+          throw new LocalizedError(
+            'Source ID belongs to an installed plugin.',
+            '已安装插件来自同名的其他订阅源，请检查地址。',
+          );
         return { library: { installations, sources: [...sources, next] } };
       });
     },
@@ -210,13 +214,13 @@ export function startPlatform({ site, version, services, features, stored, write
       if (!old.url) throw new Error('Only HTTPS sources can be refreshed.');
       try {
         const next = await loadSource(old.url);
-        if (next.id !== old.id) throw new Error('Source ID changed.');
+        if (next.id !== old.id) throw new LocalizedError('Source ID changed.', '订阅源标识已更改，保留原目录。');
         await editSource(id, (entry) => {
-          if (entry !== old) throw new Error('Source changed during refresh.');
+          if (entry !== old) throw new LocalizedError('Source changed during refresh.', '订阅源已变更，请重新刷新。');
           return { ...next, enabled: old.enabled };
         });
       } catch (error) {
-        sourceErrors.set(id, message(error));
+        sourceErrors.set(id, error);
         notify();
         throw error;
       }

@@ -1,5 +1,6 @@
 import type { Feature, ManagerSnapshot, PluginListing, Preferences, Site } from '@frametica/contracts';
 import type { Plugin, startRuntime } from '@frametica/core';
+import { errorText } from '../shared/errors';
 import { portableFeature } from './commands';
 import { platformTheme, themeFeature } from './themes';
 import { newer, packageId } from './source';
@@ -140,7 +141,7 @@ export function snapshot(
   settings: Preferences,
   runtime: ReturnType<typeof startRuntime> | undefined,
   errors: readonly string[],
-  sourceErrors: Map<string, string>,
+  sourceErrors: Map<string, unknown>,
 ): ManagerSnapshot {
   const plugins: PluginListing[] = [];
   for (const [id, item] of catalog) {
@@ -186,7 +187,9 @@ export function snapshot(
       ...library.sources.map(({ plugins: entries, ...source }) => ({
         ...source,
         count: entries.length,
-        error: sourceErrors.get(source.id),
+        error: sourceErrors.has(source.id)
+          ? errorText(sourceErrors.get(source.id), settings.appearance.language === 'zh')
+          : undefined,
       })),
     ],
   };

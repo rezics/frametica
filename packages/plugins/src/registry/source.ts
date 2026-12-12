@@ -1,4 +1,5 @@
 import type { ShortcutPreferences, Site, Theme } from '@frametica/contracts';
+import { LocalizedError } from '../shared/errors';
 import { normalizeShortcuts, record } from '../preferences';
 
 export const limits = {
@@ -61,21 +62,25 @@ export interface Library {
 const maxLength = 512 * 1024;
 function text(value: unknown, max = 80) {
   if (typeof value !== 'string' || !value.trim() || value.length > max || /[\u202a-\u202e\u2066-\u2069]/u.test(value))
-    throw new Error('Invalid plugin metadata.');
+    throw new LocalizedError('Invalid plugin metadata.', '插件信息不完整、过长或含有非法字符。');
   return value.trim();
 }
 function key(value: unknown) {
   const id = text(value, 48);
   if (!/^[a-z][a-z0-9_-]*(?:\.[a-z0-9_-]+)*$/.test(id) || id === 'official' || id === 'constructor')
-    throw new Error('Invalid or reserved ID: ' + id);
+    throw new LocalizedError('Invalid or reserved ID: ' + id, '插件标识无效或已保留 · ' + id);
   return id;
 }
 
 function items<T extends { id: string }>(value: unknown, parse: (entry: unknown) => T, max: number): T[] {
   if (!Array.isArray(value) || !value.length || value.length > max)
-    throw new Error('Expected a non-empty list of up to ' + max + ' items.');
+    throw new LocalizedError(
+      'Expected a non-empty list of up to ' + max + ' items.',
+      '列表需要包含 1 到 ' + max + ' 项。',
+    );
   const result = value.map(parse);
-  if (new Set(result.map(({ id }) => id)).size !== result.length) throw new Error('Duplicate ID.');
+  if (new Set(result.map(({ id }) => id)).size !== result.length)
+    throw new LocalizedError('Duplicate ID.', '列表中有重复的标识。');
   return result;
 }
 
@@ -90,7 +95,7 @@ function parseCommand(raw: unknown): Command {
     const { min, max } = limits[action];
     const value = item.value;
     if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max)
-      throw new Error('Invalid value for ' + action);
+      throw new LocalizedError('Invalid value for ' + action, '指令数值无效 · ' + action);
     return { id, label, zh, action, value };
   }
   if (
@@ -102,7 +107,7 @@ function parseCommand(raw: unknown): Command {
     action === 'picture-in-picture'
   )
     return { id, label, zh, action };
-  throw new Error('Unknown plugin action.');
+  throw new LocalizedError('Unknown plugin action.', '订阅源包含不支持的播放器指令。');
 }
 
 function parsePackage(raw: unknown): Package {
@@ -110,16 +115,19 @@ function parsePackage(raw: unknown): Package {
   const version = text(item.version);
   const translation = record(item.zh);
   if (['entry', 'script', 'code', 'css', 'javascript'].some((key) => Object.hasOwn(item, key))) {
-    throw new Error('Executable plugins and custom stylesheets are not supported.');
+    throw new LocalizedError(
+      'Executable plugins and custom stylesheets are not supported.',
+      '订阅源不支持可执行代码或自定义样式表。',
+    );
   }
   if (!/^(?:0|[1-9]\d{0,5})(?:\.(?:0|[1-9]\d{0,5})){2}$/.test(version))
-    throw new Error('Expected a stable x.y.z plugin version.');
+    throw new LocalizedError('Expected a stable x.y.z plugin version.', '请使用 x.y.z 格式的插件版本号。');
   if (
     !Array.isArray(item.sites) ||
     !item.sites.length ||
     !item.sites.every((site: unknown) => site === 'default' || site === 'bilibili' || site === 'youtube')
   )
-    throw new Error('Invalid target sites.');
+    throw new LocalizedError('Invalid target sites.', '插件适用站点无效。');
   let theme: Theme | undefined;
   if (item.theme !== undefined) {
     const { style, accent, darkAccent } = record(item.theme);
@@ -132,7 +140,7 @@ function parsePackage(raw: unknown): Package {
       !color.test(darkAccent) ||
       (item.commands !== undefined && (!Array.isArray(item.commands) || item.commands.length))
     )
-      throw new Error('Invalid theme plugin.');
+      throw new LocalizedError('Invalid theme plugin.', '请检查主题风格和深浅两组颜色，主题不能包含播放器指令。');
     theme = { style, accent, darkAccent };
   }
   return {
@@ -176,9 +184,18 @@ export function newer(a: string, b: string) {
 }
 
 function https(raw: unknown) {
-  const url = new URL(text(raw, 2048));
-  if (url.protocol !== 'https:' || url.username || url.password || url.hash)
-    throw new Error('Use an HTTPS URL without credentials or a fragment.');
+  const value = text(raw, 2048);
+  const invalid = new LocalizedError(
+    'Use an HTTPS URL without credentials or a fragment.',
+    '请填写有效的 HTTPS 地址，去掉用户名、密码和 # 片段。',
+  );
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    throw invalid;
+  }
+  if (url.protocol !== 'https:' || url.username || url.password || url.hash) throw invalid;
   return url.href;
 }
 export const personal = { id: 'personal', name: 'My themes' };
@@ -186,7 +203,7 @@ function origin(raw: unknown, installed = false): Origin {
   const { id, name, url } = record(raw);
   const sourceId = key(id);
   if (sourceId === personal.id) {
-    if (!installed || url !== undefined) throw new Error('Reserved source ID.');
+    if (!installed || url !== undefined) throw new LocalizedError('Reserved source ID.', '此订阅源标识已保留。');
     return personal;
   }
   return { id: sourceId, name: text(name), url: url === undefined ? undefined : https(url) };
@@ -194,9 +211,18 @@ function origin(raw: unknown, installed = false): Origin {
 
 export function parseSource(json: string, url?: string): Source {
   if (json.length > maxLength || new TextEncoder().encode(json).length > maxLength)
-    throw new Error('Source exceeds 512 KiB.');
-  const source = record(JSON.parse(json));
-  if (source.schemaVersion !== 1) throw new Error('Expected a Frametica registry with schemaVersion 1.');
+    throw new LocalizedError('Source exceeds 512 KiB.', '订阅源不能超过 512 KiB。');
+  let source;
+  try {
+    source = record(JSON.parse(json));
+  } catch {
+    throw new LocalizedError('Invalid JSON. Check the registry file.', 'JSON 格式无效，请检查订阅源文件。');
+  }
+  if (source.schemaVersion !== 1)
+    throw new LocalizedError(
+      'Expected a Frametica registry with schemaVersion 1.',
+      '请使用 schemaVersion 为 1 的 Frametica 订阅源。',
+    );
   return {
     ...origin({ id: source.id, name: source.name, url }),
     enabled: true,
@@ -218,7 +244,11 @@ export async function loadSource(input: string): Promise<Source> {
       referrerPolicy: 'no-referrer',
       cache: 'no-store',
     });
-    if (!response.ok || !response.body) throw new Error('Could not fetch the registry (HTTP ' + response.status + ').');
+    if (!response.ok || !response.body)
+      throw new LocalizedError(
+        'Could not fetch the registry (HTTP ' + response.status + ').',
+        '无法读取订阅源（HTTP ' + response.status + '）。',
+      );
     const reader = response.body.getReader();
     const decoder = new TextDecoder('utf-8', { fatal: true });
     let length = 0;
@@ -229,11 +259,19 @@ export async function loadSource(input: string): Promise<Source> {
       length += chunk.value.length;
       if (length > maxLength) {
         controller.abort();
-        throw new Error('Source exceeds 512 KiB.');
+        throw new LocalizedError('Source exceeds 512 KiB.', '订阅源不能超过 512 KiB。');
       }
       json += decoder.decode(chunk.value, { stream: true });
     }
     return parseSource(json + decoder.decode(), url);
+  } catch (error) {
+    if (error instanceof LocalizedError) throw error;
+    if (controller.signal.aborted)
+      throw new LocalizedError('Source request timed out. Try again later.', '读取订阅源超时，请稍后再试。');
+    throw new LocalizedError(
+      'Cannot read the source. Check the network, CORS and UTF-8 encoding, or open the JSON file locally.',
+      '无法读取订阅源。请检查网络、跨域访问权限和 UTF-8 编码，或直接打开本地 JSON 文件。',
+    );
   } finally {
     window.clearTimeout(timeout);
   }
