@@ -276,6 +276,8 @@ export const captionTool = definePlugin({
     const settings = ctx.get(preferences);
     const transcript = ctx.get(youtubeTranscript);
     const controls = ctx.get(youtubeControls);
+    const tools = ctx.get(toolsPanel);
+    let removeTool: (() => void) | undefined;
     const stream = watchPlaybackCaptions(() => service.current()?.mediaId, ctx.signal);
     let mounted:
       | {
@@ -301,6 +303,24 @@ export const captionTool = definePlugin({
     }
     function refresh() {
       const player = service.current();
+      // The transcript panel belongs to the watch page that remains behind Shorts.
+      if (player?.root.id === 'shorts-player') {
+        pending?.abort();
+        subtitleSelection = undefined;
+        detach();
+        removeTool?.();
+        removeTool = undefined;
+        return;
+      }
+      removeTool ??= tools.add({
+        id: 'captions',
+        label: 'View subtitles',
+        zh: '查看字幕',
+        icon: <Captions size={17} aria-hidden="true" />,
+        open() {
+          void open();
+        },
+      });
       const existing = mounted?.mediaId === player?.mediaId && mounted?.playerId === player?.id ? mounted : undefined;
       const panel =
         player &&
@@ -426,22 +446,12 @@ export const captionTool = definePlugin({
     ctx.onDispose(service.watch(schedule));
     ctx.onDispose(() => {
       pending?.abort();
+      removeTool?.();
       detach();
       window.clearTimeout(timer);
       toast?.dispose();
       style.remove();
     });
-    ctx.onDispose(
-      ctx.get(toolsPanel).add({
-        id: 'captions',
-        label: 'View subtitles',
-        zh: '查看字幕',
-        icon: <Captions size={17} aria-hidden="true" />,
-        open() {
-          void open();
-        },
-      }),
-    );
-    schedule();
+    refresh();
   },
 });

@@ -70,7 +70,7 @@ export const youtubeWebFullscreen = definePlugin({
     const toggle = () => {
       const player = service.current();
       if (active) exit();
-      else if (player && view.mode() !== 'fullscreen') enter(player);
+      else if (player?.root.id === 'movie_player' && view.mode() !== 'fullscreen') enter(player);
     };
     ctx.provide(toggleWebFullscreen, toggle);
     ctx.onDispose(
@@ -79,7 +79,10 @@ export const youtubeWebFullscreen = definePlugin({
         label: 'Web fullscreen',
         zh: '网页全屏',
         defaults: ['w', 'escape'],
-        when: (_player, binding) => (binding.defaultKey === 'escape' ? !!active : view.mode() !== 'fullscreen'),
+        when: (player, binding) =>
+          binding.defaultKey === 'escape'
+            ? !!active
+            : player.root.id === 'movie_player' && view.mode() !== 'fullscreen',
         run: toggle,
       }),
     );

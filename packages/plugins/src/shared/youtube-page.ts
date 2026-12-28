@@ -4,6 +4,10 @@ export function youtubePageWindow() {
   return typeof unsafeWindow === 'undefined' ? window : unsafeWindow;
 }
 
+export function youtubeShortId() {
+  return /^\/shorts\/([\w-]{11})\/?$/.exec(location.pathname)?.[1];
+}
+
 export function embeddedYouTubeData<T>(
   source: string,
   field: 'ytInitialData' | 'ytInitialPlayerResponse',

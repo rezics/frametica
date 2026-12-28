@@ -30,7 +30,7 @@
 | 点击安装                                                                                                            | 适用范围                                                                        |
 | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | [**哔哩哔哩版**](https://github.com/rezics/frametica/releases/latest/download/frametica.bilibili.user.js) · v0.4.0+ | `www.bilibili.com`、`t.bilibili.com`、`space.bilibili.com`、`live.bilibili.com` |
-| [**YouTube 版**](https://github.com/rezics/frametica/releases/latest/download/frametica.youtube.user.js)            | 桌面版 `www.youtube.com` 的视频播放页                                           |
+| [**YouTube 版**](https://github.com/rezics/frametica/releases/latest/download/frametica.youtube.user.js)            | 桌面版 `www.youtube.com` 的视频播放页和 Shorts                                  |
 | [**通用版**](https://github.com/rezics/frametica/releases/latest/download/frametica.user.js)                        | 其他 HTTP(S) 页面上的 HTML5 视频，排除上述站点的 HTTPS 页面                     |
 
 ## 第一次使用
@@ -83,6 +83,8 @@ B 站版默认使用简体中文，YouTube 和通用版默认使用英文。英�
 ### YouTube
 
 在播放器的 **Settings → Playback speed → Advanced Mode** 管理自定义倍速。在普通观看模式展开右侧 **Frametica tools**，可查看封面、生成 PNG 分享卡片、搜索和复制字幕或导出 VTT、SRT、TXT。
+
+在 Shorts 页面，打开 **Frametica 工具 → 生成分享卡片**，即可复制或下载当前短视频的 PNG 卡片。卡片包含 Shorts 链接，优先使用竖版封面。
 
 用 <kbd>W</kbd> 切换网页全屏，<kbd>Esc</kbd> 退出，<kbd>S</kbd> 打开站内可用的 **Save to playlist**。
 

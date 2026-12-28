@@ -97,8 +97,6 @@ export function createShareCard(
               {card ? (
                 <img
                   src={card.url}
-                  width={1200}
-                  height={1000}
                   alt={chinese ? `${card.title} 的分享卡片` : `Share card for ${card.title}`}
                   className="block h-auto max-h-[calc(100dvh-205px)] w-auto max-w-full rounded-lg object-contain"
                 />

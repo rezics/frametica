@@ -1,7 +1,7 @@
 import { navigation, players } from '@frametica/contracts';
 import { definePlugin } from '@frametica/core';
 import { observePlayer } from '../shared/video';
-import { youtubePageWindow } from '../shared/youtube-page';
+import { youtubePageWindow, youtubeShortId } from '../shared/youtube-page';
 
 interface YouTubePlayerElement extends HTMLElement {
   setPlaybackRate?(rate: number): void;
@@ -15,9 +15,11 @@ export const youtubePlayer = definePlugin({
     const page = ctx.get(navigation);
     const service = observePlayer(() => {
       const mediaId = page.mediaId();
-      const root = document.querySelector<HTMLElement>('#movie_player');
+      if (!mediaId) return undefined;
+      // YouTube keeps the watch player mounted behind the Shorts feed.
+      const root = document.getElementById(youtubeShortId() ? 'shorts-player' : 'movie_player');
       const video = root?.querySelector<HTMLVideoElement>('video.html5-main-video, video');
-      if (!mediaId || !root || !video) return undefined;
+      if (!root || !video) return undefined;
       return {
         mediaId,
         root,

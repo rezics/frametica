@@ -1,5 +1,6 @@
 import { thumbnailProvider } from '@frametica/contracts';
 import { definePlugin } from '@frametica/core';
+import { youtubeShortId } from '../shared/youtube-page';
 
 function isAvailable(url: URL, minimumWidth: number, signal: AbortSignal) {
   if (signal.aborted) return Promise.resolve(false);
@@ -28,6 +29,10 @@ export const youtubeThumbnailProvider = definePlugin({
     ctx.provide(thumbnailProvider, {
       async resolve(id, signal) {
         if (!/^[\w-]{11}$/.test(id)) return undefined;
+        if (youtubeShortId() === id) {
+          const portrait = new URL(`https://i.ytimg.com/vi/${id}/oardefault.jpg`);
+          if (await isAvailable(portrait, 121, signal)) return portrait;
+        }
         for (const [file, minimumWidth] of [
           ['maxresdefault', 641],
           ['sddefault', 481],

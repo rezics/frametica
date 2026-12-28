@@ -8,6 +8,7 @@ export interface ShareCardDetails {
   live: boolean;
   views?: string;
   likes?: string;
+  portrait?: boolean;
   link: string;
 }
 
@@ -106,39 +107,46 @@ function drawCard(
   details: ShareCardDetails,
   brand: ShareCardBrand,
 ) {
+  const portrait = details.portrait && cover.naturalHeight > cover.naturalWidth;
+  const coverWidth = portrait ? 720 : 1104;
+  const coverHeight = portrait
+    ? Math.min(1280, Math.round((coverWidth * cover.naturalHeight) / cover.naturalWidth))
+    : 621;
+  const coverBottom = 172 + coverHeight;
   const canvas = document.createElement('canvas');
-  canvas.width = 1200;
-  canvas.height = 1000;
+  canvas.width = coverWidth + 96;
+  canvas.height = coverBottom + 159 + 48;
+  const { width, height } = canvas;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas rendering is unavailable.');
 
   ctx.fillStyle = '#242028';
-  ctx.fillRect(0, 0, 1200, 1000);
+  ctx.fillRect(0, 0, width, height);
   ctx.save();
   ctx.filter = 'blur(42px)';
-  drawCover(ctx, cover, -48, -48, 1296, 1096);
+  drawCover(ctx, cover, -48, -48, width + 96, height + 96);
   ctx.restore();
   ctx.fillStyle = 'rgba(20, 15, 24, 0.68)';
-  ctx.fillRect(0, 0, 1200, 1000);
+  ctx.fillRect(0, 0, width, height);
 
   ctx.save();
-  rounded(ctx, 23, 23, 1154, 954, 30);
+  rounded(ctx, 23, 23, width - 46, height - 46, 30);
   ctx.clip();
   ctx.fillStyle = '#2e2330';
-  ctx.fillRect(23, 23, 1154, 132);
+  ctx.fillRect(23, 23, width - 46, 132);
   if (banner) {
-    drawCover(ctx, banner, 23, 23, 1154, 132);
-    const tint = ctx.createLinearGradient(23, 0, 1177, 0);
+    drawCover(ctx, banner, 23, 23, width - 46, 132);
+    const tint = ctx.createLinearGradient(23, 0, width - 23, 0);
     tint.addColorStop(0, 'rgba(20, 12, 20, 0.66)');
     tint.addColorStop(0.61, 'rgba(20, 12, 20, 0.35)');
     tint.addColorStop(1, 'rgba(20, 12, 20, 0.6)');
     ctx.fillStyle = tint;
-    ctx.fillRect(23, 23, 1154, 132);
+    ctx.fillRect(23, 23, width - 46, 132);
   }
   ctx.restore();
   ctx.lineWidth = 2;
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
-  rounded(ctx, 23, 23, 1154, 954, 30);
+  rounded(ctx, 23, 23, width - 46, height - 46, 30);
   ctx.stroke();
 
   ctx.save();
@@ -165,35 +173,36 @@ function drawCard(
   ctx.textBaseline = 'middle';
   ctx.font = `700 34px ${font}`;
   ctx.fillStyle = '#fff';
-  ctx.fillText(fit(ctx, details.channel, 750), 170, details.date ? 84 : 99);
+  ctx.fillText(fit(ctx, details.channel, width - 450), 170, details.date ? 84 : 99);
   if (details.date) {
     ctx.font = `500 23px ${font}`;
     ctx.fillStyle = '#f4e9ee';
-    ctx.fillText(fit(ctx, details.date, 750), 170, 121);
+    ctx.fillText(fit(ctx, details.date, width - 450), 170, 121);
   }
 
   ctx.fillStyle = brand.accent;
-  rounded(ctx, 959, 79, 59, 40, 11);
+  const logoX = width - 241;
+  rounded(ctx, logoX, 79, 59, 40, 11);
   ctx.fill();
   ctx.fillStyle = '#fff';
   ctx.beginPath();
-  ctx.moveTo(983, 89);
-  ctx.lineTo(983, 109);
-  ctx.lineTo(1000, 99);
+  ctx.moveTo(logoX + 24, 89);
+  ctx.lineTo(logoX + 24, 109);
+  ctx.lineTo(logoX + 41, 99);
   ctx.closePath();
   ctx.fill();
   ctx.font = `750 29px ${font}`;
-  ctx.fillText(brand.name, 1030, 100);
+  ctx.fillText(brand.name, logoX + 71, 100);
 
   ctx.save();
-  rounded(ctx, 48, 172, 1104, 780, 23);
+  rounded(ctx, 48, 172, coverWidth, coverHeight + 159, 23);
   ctx.clip();
-  drawCover(ctx, cover, 48, 172, 1104, 621);
-  const shade = ctx.createLinearGradient(0, 668, 0, 793);
+  drawCover(ctx, cover, 48, 172, coverWidth, coverHeight);
+  const shade = ctx.createLinearGradient(0, coverBottom - 125, 0, coverBottom);
   shade.addColorStop(0, 'rgba(0, 0, 0, 0)');
   shade.addColorStop(1, 'rgba(0, 0, 0, 0.86)');
   ctx.fillStyle = shade;
-  ctx.fillRect(48, 668, 1104, 125);
+  ctx.fillRect(48, coverBottom - 125, coverWidth, 125);
 
   const chinese = /^zh\b/i.test(document.documentElement.lang);
   const stats = [
@@ -202,33 +211,33 @@ function drawCard(
   ];
   ctx.fillStyle = '#fff';
   ctx.font = `600 24px ${font}`;
-  ctx.fillText(fit(ctx, stats.filter(Boolean).join('   ·   '), 800), 78, 756);
   const badge = details.live ? (chinese ? '直播' : 'LIVE') : details.duration;
+  const badgeWidth = badge ? ctx.measureText(badge).width + 32 : 0;
+  ctx.fillText(fit(ctx, stats.filter(Boolean).join('   ·   '), coverWidth - 80 - badgeWidth), 78, coverBottom - 37);
   if (badge) {
-    const width = ctx.measureText(badge).width + 32;
     ctx.fillStyle = details.live ? '#c6002e' : 'rgba(0, 0, 0, 0.75)';
-    rounded(ctx, 1122 - width, 735, width, 42, 9);
+    rounded(ctx, width - 78 - badgeWidth, coverBottom - 58, badgeWidth, 42, 9);
     ctx.fill();
     ctx.fillStyle = '#fff';
     ctx.textAlign = 'right';
-    ctx.fillText(badge, 1106, 756);
+    ctx.fillText(badge, width - 94, coverBottom - 37);
     ctx.textAlign = 'left';
   }
 
   ctx.fillStyle = '#fff8f3';
-  ctx.fillRect(48, 793, 1104, 159);
+  ctx.fillRect(48, coverBottom, coverWidth, 159);
   ctx.fillStyle = '#201922';
   ctx.font = `700 36px ${font}`;
-  const [first, second] = titleLines(ctx, details.title, 1044);
-  ctx.fillText(first ?? '', 78, second ? 830 : 850);
-  if (second) ctx.fillText(second, 78, 873);
+  const [first, second] = titleLines(ctx, details.title, coverWidth - 60);
+  ctx.fillText(first ?? '', 78, coverBottom + (second ? 37 : 57));
+  if (second) ctx.fillText(second, 78, coverBottom + 80);
   ctx.fillStyle = '#654f60';
   ctx.font = `500 22px ${font}`;
-  ctx.fillText(details.link, 78, 923);
+  ctx.fillText(details.link, 78, coverBottom + 130);
   ctx.restore();
 
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.74)';
-  rounded(ctx, 48, 172, 1104, 780, 23);
+  rounded(ctx, 48, 172, coverWidth, coverHeight + 159, 23);
   ctx.stroke();
   return canvas;
 }

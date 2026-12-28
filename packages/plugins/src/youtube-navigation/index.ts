@@ -1,9 +1,10 @@
 import { navigation } from '@frametica/contracts';
 import { definePlugin, notifications } from '@frametica/core';
 import { observeDocument } from '../shared/dom';
+import { youtubeShortId } from '../shared/youtube-page';
 
-function watchId() {
-  if (location.pathname !== '/watch') return undefined;
+function videoId() {
+  if (location.pathname !== '/watch') return youtubeShortId();
   const id = new URLSearchParams(location.search).get('v');
   return id && /^[\w-]{11}$/.test(id) ? id : undefined;
 }
@@ -14,8 +15,8 @@ export const youtubeNavigation = definePlugin({
   activate(ctx) {
     const changed = notifications();
     let navigating = false;
-    let previous = watchId();
-    const mediaId = () => (navigating ? undefined : watchId());
+    let previous = videoId();
+    const mediaId = () => (navigating ? undefined : videoId());
     function update() {
       const current = mediaId();
       if (current === previous) return;

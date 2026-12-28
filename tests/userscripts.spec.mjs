@@ -1161,6 +1161,89 @@ test('YouTube previews, copies and downloads the current video share card as a P
   await expect(launcher).toBeFocused();
 });
 
+test('YouTube Shorts share cards follow the active reel and fall back when its portrait cover is missing', async ({
+  page,
+}) => {
+  await mockHost(page, new URL(youtubeUrl).origin);
+  await mockThumbnails(page);
+  await page.route('https://i.ytimg.com/vi/*/oardefault.jpg', (route) =>
+    route.request().url().includes('AAAAAAAAAAA')
+      ? route.fulfill({
+          contentType: 'image/svg+xml',
+          headers: { 'access-control-allow-origin': '*' },
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1280"></svg>',
+        })
+      : route.abort(),
+  );
+  await page.goto('https://www.youtube.com/shorts/AAAAAAAAAAA?feature=share');
+  await page.evaluate(() => {
+    document.querySelector('ytd-watch-flexy').hidden = true;
+    window.ytInitialPlayerResponse = { videoDetails: { videoId: 'CCCCCCCCCCC', title: 'Hidden watch video' } };
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `
+      <ytd-reel-video-renderer>
+        <div id="shorts-player"><video class="html5-main-video"></video></div>
+        <yt-shorts-video-title-view-model><h1>First overlay</h1></yt-shorts-video-title-view-model>
+        <yt-reel-channel-bar-view-model><a href="/@creator/shorts">@creator</a></yt-reel-channel-bar-view-model>
+        <like-button-view-model><span role="text">9.4K</span></like-button-view-model>
+      </ytd-reel-video-renderer>`,
+    );
+    document.getElementById('shorts-player').getPlayerResponse = () => ({
+      videoDetails: { videoId: 'AAAAAAAAAAA', title: 'First Short', author: 'Test creator' },
+      microformat: { playerMicroformatRenderer: { viewCount: '123' } },
+    });
+    window.cardText = [];
+    const draw = Reflect.get(CanvasRenderingContext2D.prototype, 'fillText');
+    CanvasRenderingContext2D.prototype.fillText = function (...args) {
+      window.cardText.push(args[0]);
+      return draw.apply(this, args);
+    };
+  });
+  await page.addScriptTag({ path: youtube });
+  const dialog = page.getByRole('dialog', { name: 'Video share card' });
+  async function openCard(short = true) {
+    await page.getByRole('button', { name: 'Frametica tools', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'View subtitles' })).toHaveCount(short ? 0 : 1);
+    await page.getByRole('button', { name: 'Create share card' }).click();
+  }
+  await page.keyboard.press('w');
+  await expect(page.locator('[data-frametica-web-fullscreen]')).toHaveCount(0);
+  await openCard();
+  const first = dialog.getByRole('img', { name: 'Share card for First Short' });
+  await expect(first).toHaveJSProperty('naturalWidth', 816);
+  await expect(first).toHaveJSProperty('naturalHeight', 1659);
+  expect(await page.evaluate(() => window.cardText)).toEqual(
+    expect.arrayContaining(['Test creator', '123 views   ·   9.4K likes', 'youtube.com/shorts/AAAAAAAAAAA']),
+  );
+
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event('yt-navigate-start'));
+    history.pushState({}, '', '/shorts/BBBBBBBBBBB');
+    const reel = document.querySelector('ytd-reel-video-renderer');
+    reel.data = { command: { reelWatchEndpoint: { videoId: 'BBBBBBBBBBB' } } };
+    reel.querySelector('h1').textContent = 'Next Short';
+    window.cardText = [];
+    document.dispatchEvent(new Event('yt-navigate-finish'));
+  });
+  await expect(dialog).toHaveCount(0);
+  await openCard();
+  await expect(dialog.getByRole('img', { name: 'Share card for Next Short' })).toHaveJSProperty('naturalHeight', 1000);
+  expect(await page.evaluate(() => window.cardText)).toEqual(
+    expect.arrayContaining(['@creator', 'youtube.com/shorts/BBBBBBBBBBB']),
+  );
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    dialog.getByRole('button', { name: 'Download PNG' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('youtube-BBBBBBBBBBB-share.png');
+  await navigateYouTube(page, 'CCCCCCCCCCC');
+  await expect(dialog).toHaveCount(0);
+  await openCard(false);
+  await expect(dialog.getByRole('img', { name: 'Share card for Hidden watch video' })).toBeVisible();
+  expect(await page.evaluate(() => window.cardText)).toContain('youtu.be/CCCCCCCCCCC');
+});
+
 test('YouTube can retry share card generation when the cover becomes available', async ({ page }) => {
   await mockHost(page, new URL(youtubeUrl).origin);
   let available = false;

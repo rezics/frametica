@@ -29,7 +29,7 @@ Install [Tampermonkey](https://www.tampermonkey.net/) in your desktop browser. C
 
 | Install                                                                                                           | Where it runs                                                                      |
 | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| [**YouTube**](https://github.com/rezics/frametica/releases/latest/download/frametica.youtube.user.js)             | Desktop watch pages on `www.youtube.com`                                           |
+| [**YouTube**](https://github.com/rezics/frametica/releases/latest/download/frametica.youtube.user.js)             | Desktop watch pages and Shorts on `www.youtube.com`                                |
 | [**Bilibili**](https://github.com/rezics/frametica/releases/latest/download/frametica.bilibili.user.js) · v0.4.0+ | `www.bilibili.com`, `t.bilibili.com`, `space.bilibili.com` and `live.bilibili.com` |
 | [**General**](https://github.com/rezics/frametica/releases/latest/download/frametica.user.js)                     | Other HTTP(S) pages with HTML5 video, excluding the HTTPS hosts above              |
 
@@ -53,6 +53,8 @@ All editions include speed controls and a screenshot gallery. Capture a PNG, cop
 ### YouTube
 
 Open **Settings → Playback speed → Advanced Mode** in the player to manage custom speeds. In normal view, open **Frametica tools** at the right edge to preview covers, create PNG share cards, search and copy subtitles, or export VTT, SRT or TXT.
+
+On Shorts, use **Frametica tools → Create share card** to copy or download a PNG for the current Short. The card includes the Shorts link and uses a portrait cover when available.
 
 Press <kbd>W</kbd> for web fullscreen, <kbd>Esc</kbd> to exit, or <kbd>S</kbd> to open **Save to playlist** when available.
 
